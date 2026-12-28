@@ -1,0 +1,12 @@
+-- Starts a second, real Neovim to type into.
+return function(T, args, env)
+  local cmd = vim.list_extend({ vim.v.progpath, "--embed", "--headless", "-n", "-i", "NONE" }, args)
+  local id = vim.fn.jobstart(cmd, { rpc = true, env = env })
+  local C = { id = id, pid = vim.fn.jobpid(id) }
+  function C.lua(code, ...) return vim.rpcrequest(id, "nvim_exec_lua", code, { ... }) end
+  function C.type(keys)
+    vim.rpcrequest(id, "nvim_input", keys)
+  end
+  function C.stop() pcall(vim.fn.jobstop, id) end
+  return C
+end

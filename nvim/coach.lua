@@ -1,0 +1,128 @@
+-- The coach panel. Run by the Rex plugin beside your Neovim: MOTIONS_PID is the program in that pane.
+if vim.fn.has("nvim-0.13") == 0 then
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.13 or newer.", "Type :q to close this." })
+  return
+end
+local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
+package.path = here .. "/lua/?.lua;" .. package.path
+local store, ui, habits = require("motions.store"), require("motions.ui"), require("motions.habits")
+local schedule = require("motions.schedule")
+local keymaps, editor = require("motions.keymaps"), require("motions.editor")
+
+ui.options()
+local QUIET = tonumber(vim.env.MOTIONS_QUIET_MS) or 1500
+local C = { strict = false, paused = false, status = "Looking for Neovim…", noted = 0 }
+_G.Motions = C
+local buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_set_current_buf(buf)
+vim.wo.wrap, vim.wo.linebreak = true, true
+local ns = vim.api.nvim_create_namespace("vex_motions_coach")
+
+local function draw()
+  local lines, marks = { "", " Vex Motions coach", "" }, { [2] = "MotionsTitle" }
+  local function add(text, hl) lines[#lines + 1] = " " .. text; if hl then marks[#lines] = hl end end
+  if C.status then add(C.status)
+  elseif C.paused then add("Paused")
+  elseif C.shown then
+    add("You pressed  " .. keymaps.label(C.shown.did, C.maps))
+    add("Try          " .. keymaps.label(C.shown.try, C.maps), "MotionsGood")
+    add("")
+    add(C.shown.why)
+    add("")
+    add("Added to your next round.", "MotionsDim")
+  else add("Watching. Edit as usual.") end
+  if C.remapped then add(""); add("Not watching keys a plugin or mapping changed: " .. C.remapped, "MotionsDim") end
+  add("")
+  add("s  strict " .. (C.strict and "on: 4th repeat is blocked" or "off"), "MotionsDim")
+  add("p  " .. (C.paused and "resume" or "pause"), "MotionsDim")
+  add("q  close", "MotionsDim")
+  vim.bo[buf].modifiable = true
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
+  for row, hl in pairs(marks) do vim.api.nvim_buf_set_extmark(buf, ns, row - 1, 0, { line_hl_group = hl }) end
+end
+
+local function inject()
+  local f = assert(io.open(here .. "/lua/motions/observer.lua", "rb"))
+  local source = f:read("*a")
+  f:close()
+  local me = vim.rpcrequest(C.chan, "nvim_get_api_info")[1]
+  return vim.rpcrequest(C.chan, "nvim_exec_lua", source, { me, C.strict, C.meanings })
+end
+local function remove()
+  pcall(vim.rpcrequest, C.chan, "nvim_exec_lua", "vim.on_key(nil, vim.api.nvim_create_namespace('vex_motions_coach'))", {})
+end
+
+local function attach(path)
+  local chan = editor.connect(path)
+  if not chan then return false end
+  C.chan = chan
+  -- Your simple remaps: understood while watching, used in suggestions, and offered to the game.
+  local got, maps = pcall(vim.rpcrequest, chan, "nvim_exec_lua", keymaps.QUERY, {})
+  C.maps = got and maps or { n = {}, o = {}, i = {} }
+  if got then store.save("keymaps.json", maps) end
+  C.meanings = { n = vim.empty_dict(), o = vim.empty_dict() }
+  for mode, m in pairs(C.meanings) do
+    for lhs in pairs(C.maps[mode]) do m[lhs] = keymaps.meaning(C.maps, mode, lhs) end
+  end
+  if not pcall(inject) then remove(); vim.fn.chanclose(chan); C.chan = nil; return false end
+  local names = vim.rpcrequest(chan, "nvim_exec_lua", [[
+    local out = {}
+    for k in ("h j k l w b e x 0 ^ $"):gmatch("%S+") do if vim.fn.maparg(k, "n") ~= "" and not (...)[k] then out[#out + 1] = k end end
+    return table.concat(out, " ")]], { C.meanings.n })
+  C.remapped = names ~= "" and names or nil
+  C.status = nil
+  return true
+end
+
+local function remember(finding)
+  local data = store.load("habits.json", { skills = {} })
+  local h = data.skills[finding.skill] or { count = 0 }
+  h.count, h.last = h.count + 1, schedule.today()
+  data.skills[finding.skill] = h
+  store.save("habits.json", data)
+  C.noted = C.noted + 1
+end
+
+-- Show a finding only once the person pauses, so nothing moves while they type.
+local detector, timer = habits.new(), vim.uv.new_timer()
+function MotionsEvent(ev)
+  if C.paused then return end
+  C.pending = detector:feed(ev) or C.pending
+  if not C.pending then return end
+  timer:start(QUIET, 0, vim.schedule_wrap(function()
+    if not C.pending then return end
+    C.shown, C.pending = C.pending, nil
+    remember(C.shown)
+    draw()
+  end))
+end
+
+local function key(lhs, fn) vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true, silent = true }) end
+key("q", function() vim.cmd("qall!") end)
+key("s", function() if C.chan then C.strict = not C.strict; if not C.paused then pcall(inject) end; draw() end end)
+key("p", function()
+  if not C.chan then return end
+  C.paused = not C.paused
+  C.pending = nil
+  if C.paused then remove() else pcall(inject) end
+  draw()
+end)
+vim.api.nvim_create_autocmd("VimLeavePre", { callback = function() if C.chan then remove() end end })
+vim.api.nvim_create_autocmd("ChanClose", { callback = function()
+  if C.chan and vim.v.event.info.id == C.chan then C.chan = nil; vim.schedule(function() vim.cmd("qall!") end) end
+end })
+
+draw()
+vim.schedule(function()
+  local paths = editor.sockets(vim.env.MOTIONS_PID or "")
+  if #paths > 1 then
+    local menu = { "Which Neovim should I watch?" }
+    for i, p in ipairs(paths) do menu[#menu + 1] = i .. ". process " .. p:match("nvim%.(%d+)%.0$") end
+    paths = { paths[vim.fn.inputlist(menu)] }
+  end
+  if not (paths[1] and attach(paths[1])) then
+    C.status = "Couldn't connect to that Neovim. It needs version 0.13 or newer, on this machine, started without --listen."
+  end
+  draw()
+end)

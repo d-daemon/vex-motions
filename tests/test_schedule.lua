@@ -1,0 +1,100 @@
+local T = dofile("tests/t.lua")
+local S, R, store = require("motions.schedule"), require("motions.round"), require("motions.store")
+local skills = require("motions.skills")
+local function prog(t) return { skills = t or {} } end
+
+T.test("boxes climb 1,3,7,16,35 when clean and due", function()
+  local p, day, gaps = prog(), 100, {}
+  for _ = 1, 6 do
+    local e = S.grade(p, "words", "clean", day)
+    gaps[#gaps + 1] = e.due - day
+    day = e.due
+  end
+  T.eq(gaps, { 1, 3, 7, 16, 35, 35 })
+end)
+T.test("hint and long keep the box; miss resets it", function()
+  for outcome, box in pairs({ hint = 3, long = 3, miss = 1 }) do
+    local e = S.grade(prog({ words = { box = 3, due = 10, seen = 1 } }), "words", outcome, 10)
+    T.eq({ e.box, e.due }, { box, 11 }, outcome)
+  end
+end)
+T.test("only the first attempt each day counts; early practice doesn't climb", function()
+  local p = prog({ words = { box = 2, due = 10, seen = 1 }, find = { box = 2, due = 15, seen = 1 } })
+  S.grade(p, "words", "miss", 10); S.grade(p, "words", "clean", 10)
+  T.eq(p.skills.words.box, 1)
+  S.grade(p, "find", "clean", 10)
+  T.eq({ p.skills.find.box, p.skills.find.due }, { 2, 15 })
+end)
+T.test("placement credits prerequisites", function()
+  local p = prog()
+  S.place(p, "inner_pair", "clean", 5)
+  for _, id in ipairs({ "inner_pair", "inner_word", "delete", "words" }) do T.eq(p.skills[id].box, 3, id) end
+  T.eq(p.skills.search, nil)
+  S.place(p, "search", "miss", 5)
+  T.eq(p.skills.search, nil)
+end)
+
+local function check_round(p, opts, seed)
+  local r = R.new(vim.tbl_extend("force", { progress = p, day = 50, rand = T.rand(seed) }, opts or {}))
+  local fresh, prev = {}, nil
+  for _, e in ipairs(r.queue) do
+    T.ok(e.skill ~= prev, "same skill twice in a row: " .. e.skill)
+    prev = e.skill
+    if e.teach then fresh[e.skill] = true end
+  end
+  T.ok(#r.queue == 10, "round size " .. #r.queue)
+  T.ok(vim.tbl_count(fresh) <= 2, "too many new skills")
+  return r, fresh
+end
+T.test("a complete beginner gets a full, mixed round with two new skills", function()
+  for seed = 1, 50 do
+    local _, fresh = check_round(prog(), nil, seed)
+    T.eq(vim.tbl_count(fresh), 2)
+  end
+end)
+T.test("rounds stay mixed for someone who knows everything", function()
+  local p = prog()
+  for i, s in ipairs(skills.list) do p.skills[s.id] = { box = 3, due = 40 + i, seen = 1 } end
+  for seed = 1, 50 do check_round(p, nil, seed) end
+end)
+T.test("coach findings are included, and still respect the new-skill cap", function()
+  local p = prog({ hjkl = { box = 5, due = 90, seen = 1 }, words = { box = 5, due = 90, seen = 1 } })
+  local r = check_round(p, { habits = { count = true, half_page = true, find = true, words = true } }, 3)
+  local has = {}
+  for _, e in ipairs(r.queue) do has[e.skill] = true end
+  T.ok(has.words and has.count and has.find)
+end)
+T.test("blocked skills never appear", function()
+  local r = check_round(prog(), { blocked = { hjkl = true, half_page = true } }, 4)
+  for _, e in ipairs(r.queue) do T.ok(e.skill ~= "hjkl") end
+end)
+T.test("a miss returns once, at least 3 challenges later", function()
+  for seed = 1, 60 do
+    for miss_at = 1, 10 do
+      local r = R.new({ progress = prog(), day = 50, rand = T.rand(seed) })
+      for _ = 2, miss_at do r:finish("clean") end
+      local e = r:current()
+      if not e.teach then
+        r:finish("miss")
+        local again
+        for i, x in ipairs(r.queue) do if x.again then T.ok(not again, "asked again twice"); again = i end end
+        T.eq(r.queue[again].skill, e.skill)
+        T.ok(again - miss_at >= 4, "only " .. (again - miss_at - 1) .. " between")
+      end
+    end
+  end
+end)
+T.test("saving round-trips, and a damaged file is set aside", function()
+  local p = prog({ words = { box = 2, due = 3, seen = 1 } })
+  store.save("progress.json", p)
+  T.eq(store.load("progress.json"), p)
+  for _, junk in ipairs({ "{oops", "3", '{"skills":4}', "" }) do
+    vim.fn.writefile({ junk }, store.dir() .. "/progress.json")
+    local d, aside = store.load("progress.json", prog())
+    T.eq(d, prog())
+    T.eq(vim.fn.readfile(aside), { junk })
+  end
+  store.save("progress.json", prog())
+  T.eq(store.load("progress.json").skills, vim.empty_dict())
+end)
+T.done()
