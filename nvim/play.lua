@@ -70,7 +70,7 @@ use_keys()
 
 ui.options()
 local screen = ui.open()
-local show_feedback, show_challenge, show_summary, start_round, load_text_again
+local show_feedback, show_challenge, show_summary, show_progress, welcome, start_round, load_text_again
 
 local function map(buf, lhs, fn, modes)
   for _, k in ipairs(type(lhs) == "table" and lhs or { lhs }) do
@@ -228,11 +228,23 @@ function show_summary()
   end
   local buf = screen:page(lines)
   local function footer(note)
-    screen:footer({ note or "", { (r.placement and "Space first round" or "Space another round") .. "   " .. keys_line() .. "   q quit", "MotionsDim" } })
+    screen:footer({ note or "", { (r.placement and "Space first round" or "Space another round") .. "   " .. keys_line() .. "   p progress   q quit", "MotionsDim" } })
   end
   footer()
   map(buf, "k", function() footer(toggle_keys()) end)
   map(buf, { "<Space>", "<CR>" }, function() start_round(false) end)
+  map(buf, "p", function() show_progress(show_summary) end)
+  map(buf, "q", quit)
+end
+
+-- back: shows the screen this was opened from.
+function show_progress(back)
+  G.state = "progress"
+  screen:header({ { "Vex Motions   your progress", "MotionsDim" }, "", { "Skills, and habits in real work", "MotionsTitle" } })
+  local buf = screen:page(require("motions.progress").lines({ progress = progress, day = G.day, blocked = blocked, label = label,
+    activity = store.load("activity.json", { days = {} }, "days") }))
+  screen:footer({ "", { "j k scroll   p back   q quit", "MotionsDim" } })
+  map(buf, { "p", "<BS>" }, back)
   map(buf, "q", quit)
 end
 
@@ -253,7 +265,7 @@ function start_round(placement)
   show_challenge()
 end
 
-local function welcome()
+function welcome()
   G.state = "welcome"
   screen:header({ { "Vex Motions", "MotionsDim" }, "", { "Learn Vim motions a few minutes a day", "MotionsTitle" } })
   local lines = {
@@ -265,11 +277,12 @@ local function welcome()
   if damaged then vim.list_extend(lines, { "", "Your saved progress couldn't be read. It was kept as:", damaged }) end
   local buf = screen:page(lines)
   local function footer(note)
-    screen:footer({ note or "", { "Space start   s skip, I'm new to Vim   " .. keys_line() .. "   q quit", "MotionsDim" } })
+    screen:footer({ note or "", { "Space start   s skip, I'm new to Vim   " .. keys_line() .. "   p progress   q quit", "MotionsDim" } })
   end
   footer()
   map(buf, "k", function() footer(toggle_keys()) end)
   map(buf, { "<Space>", "<CR>" }, function() start_round(true) end)
+  map(buf, "p", function() show_progress(welcome) end)
   map(buf, "s", function() progress.placed = true; start_round(false) end)
   map(buf, "q", quit)
 end
