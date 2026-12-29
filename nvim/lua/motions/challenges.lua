@@ -185,6 +185,20 @@ add("line_above", GO, "def main():\n    load(na▮me)\n    ◎save(name)", "+")
 add("line_above", GO, "list:\n  ◎- apples\n  - pears\n  - green pl▮ums", "2-")
 add("line_above", GO, "▮steps\n  one\n  two\n    ◎three\n  four", "3+")
 
+add("visual_char", "Cover the number with stars", "card ▮4417 is yours", "ver*", "card **** is yours")
+add("visual_char", "Switch both words to capitals", "say ▮hello there now", "v2e~", "say HELLO THERE now")
+add("visual_char", "Delete just the word under the cursor", "a bad▮ly placed word", "viwd", "a  placed word", { shorter = "diw" })
+add("visual_char", "Change “red green” to “blue”", "a ▮red green light", "v2ecblue<Esc>", "a blue light", { shorter = "c2eblue<Esc>" })
+
+add("visual_line", "Switch the first two lines to capitals", "▮title\nname\ntext", "VjU", "TITLE\nNAME\ntext")
+add("visual_line", "Delete the three lines marked x", "keep\n▮x\nx\nx\nkeep", "V2jd", "keep\nkeep", { shorter = "3dd" })
+add("visual_line", "Replace both old lines with “new”", "start\no▮ld one\nold two\nend", "Vjcnew<Esc>", "start\nnew\nend", { shorter = "cjnew<Esc>" })
+
+add("visual_block", "Put # at the start of all three lines", "▮one\ntwo\nthree", "<C-v>jjI#<Esc>", "#one\n#two\n#three")
+add("visual_block", "Delete the “- ” from all three lines", "▮- one\n- two\n- three", "<C-v>jjld", "one\ntwo\nthree")
+add("visual_block", "Change the column of 0 to 1", "a▮0b\nc0d\ne0f", "<C-v>jjr1", "a1b\nc1d\ne1f")
+add("visual_block", "Add ; to the end of all three lines", "▮a = 1\nlong = 22\nb = 3", "<C-v>jj$A;<Esc>", "a = 1;\nlong = 22;\nb = 3;")
+
 function M.for_skill(id)
   return vim.tbl_filter(function(c) return c.skill == id end, M.all)
 end

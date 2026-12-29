@@ -15,6 +15,10 @@ for _, ch in ipairs(challenges.all) do
     T.ok(not play(ch, ""), "already solved before any key")
     T.ok(play(ch, ch.solution), "solution ends at " .. vim.inspect(vim.api.nvim_win_get_cursor(0))
       .. " with " .. vim.inspect(vim.api.nvim_buf_get_lines(0, 0, -1, false)) .. " want " .. vim.inspect(ch.target or ch.result))
+    if ch.shorter then
+      T.ok(play(ch, ch.shorter), "the shorter way doesn't work")
+      T.ok(judge.par(ch.shorter) < judge.par(ch.solution), "it isn't shorter")
+    end
     T.ok(not (play(ch, "ggOwrong<Esc>")), "a wrong edit passed")
   end)
 end

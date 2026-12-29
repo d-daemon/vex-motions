@@ -29,6 +29,9 @@ M.list = {
   { id = "find_operator", keys = "dt, cf)", say = "verb, then till or through a character", needs = { "find", "change" } },
   { id = "dot", keys = ".", say = "repeat the last change", needs = { "change", "find_repeat" } },
   { id = "line_above", keys = "- +", say = "first letter of the line above, or below", needs = { "hjkl", "line_ends" } },
+  { id = "visual_char", keys = "v + motion", say = "select, then act on the selection", needs = { "delete" } },
+  { id = "visual_line", keys = "V", say = "select whole lines, then act on them", needs = { "lines" } },
+  { id = "visual_block", keys = "Ctrl-v", say = "select a block, then act on every line of it", needs = { "visual_char" }, chords = { "ctrl+v" } },
 }
 
 M.by_id = {}

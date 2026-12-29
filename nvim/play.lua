@@ -28,6 +28,7 @@ progress.settings = progress.settings or {}
 G.progress = progress
 
 local blocked = {}
+G.blocked = blocked
 do -- skills whose keys Rex takes before Neovim sees them
   local hidden = {}
   for chord in (vim.env.MOTIONS_HIDDEN or ""):gmatch("[^,]+") do hidden[chord] = true end

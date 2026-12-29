@@ -52,6 +52,8 @@ function M.commands(events, maps)
         waiting = nil
         if ev.key == "<CR>" then finish() else cmd = {} end
       end
+    elseif mode == "R" and waiting == "char" and cmd.key == "r" then
+      feed(ev.key, cmd.visual) -- what r puts there is typed in replace mode
     elseif mode == "n" or mode == "v" or mode == "V" or mode == "\22" then
       if waiting == "search" then waiting, cmd = nil, {} end -- left some other way, such as Backspace
       local visual = mode ~= "n" and mode or nil
@@ -78,6 +80,11 @@ end
 local function object(ops, key, args)
   ops, args = set(ops), set(args)
   return function(c) return ops[c.op] and c.key == key and args[c.arg] end
+end
+
+local ACTS = set("d c y x s r ~ J > <lt> u U p I A D C S R X Y")
+local function selected(mode) -- acting on a selection of this kind; only making one proves nothing
+  return function(c) return c.visual == mode and ACTS[c.key] end
 end
 
 local repeats = set("h j k l w b e W B E ge gE f F t T ; , { } ( ) n N * # + -") -- G and % take a number, but don't repeat
@@ -109,6 +116,9 @@ M.RULES = {
   find_operator = operate("d c y", set("f F t T")),
   dot = edit("."),
   line_above = move("- +"),
+  visual_char = selected("v"),
+  visual_line = selected("V"),
+  visual_block = selected("\22"),
 }
 
 -- maps: your own mappings, if they're in use.
