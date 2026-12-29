@@ -169,8 +169,9 @@ else -- before Neovim 0.13, nothing announces a closed connection, so look for i
 end
 
 draw()
-vim.schedule(function()
+local function look(tries)
   local paths = editor.sockets(vim.env.MOTIONS_PID or "")
+  if #paths == 0 and tries > 1 then return vim.defer_fn(function() look(tries - 1) end, 250) end -- it may still be starting
   if #paths > 1 then
     local menu = { "Which Neovim should I watch?" }
     for i, p in ipairs(paths) do menu[#menu + 1] = i .. ". process " .. p:match("nvim%.(%d+)%.0$") end
@@ -180,4 +181,5 @@ vim.schedule(function()
     C.status = "Couldn't connect to that Neovim. It needs version 0.11 or newer, on this machine, started without --listen."
   end
   draw()
-end)
+end
+vim.schedule(function() look(12) end)

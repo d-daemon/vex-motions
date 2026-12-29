@@ -43,7 +43,7 @@ Then open the command palette and type **Vex**:
 | Action | Name | What it does |
 |---|---|---|
 | Vex Motions: Play Today's Round | `vex_motions_play` | Opens the game, or returns to it |
-| Vex Motions: Toggle Coach | `vex_motions_coach` | Watches the Neovim in the focused pane; run again to close |
+| Vex Motions: Toggle Coach | `vex_motions_coach` | Turns the coach on for Neovim, now and each time you open it; run again to turn it off |
 
 ## Options
 
@@ -70,9 +70,10 @@ Tested in Rex for Mac with a local server. The game and coach run on the machine
 ## What it reads and runs
 
 - Runs `nvim` in its own panes, without your config. The coach and "my keys" also run `ps`, to find the Neovim in the focused pane. After a resize, the coach runs `rex` to read its pane's size.
+- While the coach is on, keeps one small script (`watch.lua`) running in the background. Rex tells it when a program starts in a pane, and it reacts only to `nvim`. Turning the coach off stops it.
 - Connects to that Neovim through its own local socket. See [the coach](#the-coach) for exactly what it reads.
 - Asks Rex which `ctrl` shortcuts it uses. If one hides a key the game teaches, such as `ctrl+d`, that skill is left out.
-- Writes only `progress.json`, `habits.json`, `keymaps.json` and the coach's size (`coach_below.json` or `coach_right.json`), in the state folder. Delete the folder to start over.
+- Writes only `progress.json`, `habits.json`, `keymaps.json`, the coach's size (`coach_below.json` or `coach_right.json`) and `coach_on` while the coach is on, in the state folder. Delete the folder to start over.
 - With voice on (off by default), runs the macOS `say` command. Nothing uses the network.
 
 ## How it teaches
@@ -102,6 +103,8 @@ Remapped `H` to `^`, use `jk` for Esc, or type on Colemak? Open the game from a 
 The coach always understands these mappings, and suggests shorter ways in your keys.
 
 ## The coach
+
+Turn it on once and it opens with every Neovim you start in Rex, until you turn it off. Press `q` in its pane to close it for that Neovim only. It stays out of the way when Git opens Neovim for a commit message.
 
 It opens below your editor, at a fifth of the height. Drag the border to resize it, and it opens at that size next time.
 

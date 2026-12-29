@@ -21,7 +21,11 @@ local function open_coach(opts, reset_after)
         ratio = r.ratio
         return { revision = 1 }
       end },
-    exec = function(cmd) T.eq(cmd[1], "sleep"); waits = waits + 1; if waits == reset_after then ratio = 0.5 end end,
+    exec = setmetatable({ start = function() return {} end }, { __call = function(_, cmd)
+      if cmd[1] == "mkdir" then return vim.fn.mkdir(cmd[3], "p") end
+      T.eq(cmd[1], "sleep"); waits = waits + 1; if waits == reset_after then ratio = 0.5 end
+    end }),
+    json = { encode = vim.json.encode },
   }
   opts = vim.tbl_extend("force", { state_dir = store.dir() }, opts or {})
   dofile("init.lua").setup(opts)
