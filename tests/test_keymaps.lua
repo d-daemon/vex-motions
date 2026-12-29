@@ -40,7 +40,7 @@ T.test("translates visual mode, shifts and macros", function()
   T.eq(K.translate("viwd", { n = {}, o = {}, i = {} }), "viwd", "saved before visual mappings were read")
 end)
 T.test("every translated solution works with those keys, in real Neovim", function()
-  local game = child(T, { "--clean", "--cmd", "set lines=34 columns=90" })
+  local game = child(T, { "--clean" }) -- the default size: see tests/t.lua
   game.lua([[package.path = ... .. "/nvim/lua/?.lua;" .. package.path]], T.root)
   game.lua([[require("motions.keymaps").apply(...)]], maps)
   local n = 0

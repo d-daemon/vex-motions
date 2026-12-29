@@ -1,7 +1,6 @@
 -- Checks for made-up challenges, shared by the generators and the realistic files.
 return function(T)
   local judge, credit = require("motions.judge"), require("motions.credit")
-  vim.o.lines, vim.o.columns = 30, 90
   local G, events = {}, nil
   vim.on_key(function(_, typed)
     if events and typed and typed ~= "" then

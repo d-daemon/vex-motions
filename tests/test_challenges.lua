@@ -1,6 +1,5 @@
 local T = dofile("tests/t.lua")
 local challenges, judge, skills = require("motions.challenges"), require("motions.judge"), require("motions.skills")
-vim.o.lines, vim.o.columns = 30, 90
 
 local function play(ch, keys)
   vim.cmd("enew!")

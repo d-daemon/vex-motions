@@ -3,7 +3,6 @@ local T = dofile("tests/t.lua")
 local challenges, judge = require("motions.challenges"), require("motions.judge")
 local credit, skills = require("motions.credit"), require("motions.skills")
 local keymaps = require("motions.keymaps")
-vim.o.lines, vim.o.columns = 30, 90
 
 local events
 vim.on_key(function(_, typed)
