@@ -78,14 +78,6 @@ local function map(buf, lhs, fn, modes)
   end
 end
 local function quit() vim.cmd("qall!") end
-local function speech_line() return "v voice " .. (progress.settings.voice and "on" or "off") end
-local function toggle_voice(redraw)
-  return function()
-    progress.settings.voice = not progress.settings.voice or nil
-    store.save("progress.json", progress)
-    redraw()
-  end
-end
 local function keys_line() return "k my keys " .. (my_keys() and "on" or "off") end
 -- Returns a line to show, explaining what changed.
 local function toggle_keys()
@@ -96,9 +88,6 @@ local function toggle_keys()
   store.save("progress.json", progress)
   use_keys()
   return my_keys() and ("Using %d of your own mappings."):format(keymaps.count(yours)) or "Using Vim's standard keys."
-end
-local function speak(text)
-  if progress.settings.voice and vim.fn.executable("say") == 1 then vim.fn.jobstart({ "say", text }) end
 end
 
 local function challenge_footer(note)
@@ -178,30 +167,25 @@ end
 function show_feedback(e, par, outcome)
   G.state = "feedback"
   local s, mine = skills.by_id[e.skill], ui.pretty(table.concat(G.keys))
-  local function redraw()
-    local lines = {}
-    if #G.keys <= par and outcome ~= "other" then
-      lines[1] = { ("✓  %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
-    else
-      lines[1] = { ("✓  you   %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
-      lines[2] = ("   try   %s     %d key%s"):format(ui.pretty(answer(e.challenge)), par, par == 1 and "" or "s")
-    end
-    local shorter = e.challenge.shorter and in_my_keys(e.challenge.shorter)
-    if shorter and #G.keys > judge.par(shorter) then
-      lines[#lines + 1] = ("   shorter   %s     %d key%s"):format(ui.pretty(shorter), judge.par(shorter), judge.par(shorter) == 1 and "" or "s")
-    end
-    lines[#lines + 1] = "   " .. label(s) .. ":  " .. s.say
-    lines[#lines + 1] = { "Space next   Backspace again   " .. speech_line() .. "   q quit", "MotionsDim" }
-    screen:footer(lines)
+  local lines = {}
+  if #G.keys <= par and outcome ~= "other" then
+    lines[1] = { ("✓  %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
+  else
+    lines[1] = { ("✓  you   %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
+    lines[2] = ("   try   %s     %d key%s"):format(ui.pretty(answer(e.challenge)), par, par == 1 and "" or "s")
   end
-  redraw()
+  local shorter = e.challenge.shorter and in_my_keys(e.challenge.shorter)
+  if shorter and #G.keys > judge.par(shorter) then
+    lines[#lines + 1] = ("   shorter   %s     %d key%s"):format(ui.pretty(shorter), judge.par(shorter), judge.par(shorter) == 1 and "" or "s")
+  end
+  lines[#lines + 1] = "   " .. label(s) .. ":  " .. s.say
+  lines[#lines + 1] = { "Space next   Backspace again   q quit", "MotionsDim" }
+  screen:footer(lines)
   vim.bo[G.buf].modifiable = false
   map(G.buf, { "<Space>", "<CR>" }, function() G.finish(G.outcome) end)
   map(G.buf, "<BS>", open_challenge)
   map(G.buf, "<Tab>", function() end)
-  map(G.buf, "v", toggle_voice(redraw))
   map(G.buf, "q", quit)
-  speak(s.say)
 end
 
 function show_summary()

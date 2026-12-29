@@ -1,5 +1,5 @@
 -- What the game teaches, in teaching order. `say` is the phrase that explains the keys: it is
--- shown as the first hint (without the keys) and can be spoken aloud.
+-- shown as the first hint (without the keys).
 local M = {}
 
 M.list = {

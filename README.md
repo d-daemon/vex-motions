@@ -76,7 +76,7 @@ Tested in Rex for Mac with a local server. The game and coach run on the machine
 - Connects to that Neovim through its own local socket. See [the coach](#the-coach) for exactly what it reads.
 - Asks Rex which `ctrl` shortcuts it uses. If one hides a key the game teaches, such as `ctrl+d` or `ctrl+v`, that skill is left out.
 - Writes only `progress.json`, `habits.json`, `activity.json`, `keymaps.json`, the coach's size (`coach_below.json` or `coach_right.json`) and `coach_on` while the coach is on, in the state folder. Delete the folder to start over. Besides your skills, `progress.json` holds ids of the snippets you saw last, so they don't repeat.
-- With voice on (off by default), runs the macOS `say` command. Nothing uses the network.
+- Nothing uses the network.
 
 ## How it teaches
 
