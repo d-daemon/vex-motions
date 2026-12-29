@@ -21,9 +21,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
         # The oldest supported version, each release line since, and the current one.
-        nvim: [v0.11.0, v0.12.0, v0.13.0, stable]
+        # macOS runners are scarce, so one of them tests every version in turn.
+        include:
+          - { os: macos-latest, nvim: v0.11.0 v0.12.0 v0.13.0 stable }
+          - { os: ubuntu-latest, nvim: v0.11.0 }
+          - { os: ubuntu-latest, nvim: v0.12.0 }
+          - { os: ubuntu-latest, nvim: v0.13.0 }
+          - { os: ubuntu-latest, nvim: stable }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,7 +36,7 @@ jobs:
 
       - name: Install Neovim
         env:
-          VERSION: ${{ matrix.nvim }}
+          VERSIONS: ${{ matrix.nvim }}
         run: |
           case "$RUNNER_OS-$RUNNER_ARCH" in
             macOS-ARM64) build=nvim-macos-arm64 ;;
@@ -39,16 +44,36 @@ jobs:
             Linux-ARM64) build=nvim-linux-arm64 ;;
             Linux-X64)   build=nvim-linux-x86_64 ;;
           esac
-          curl -sSfL --retry 3 -o "$RUNNER_TEMP/nvim.tar.gz" \
-            "https://github.com/neovim/neovim/releases/download/$VERSION/$build.tar.gz"
-          tar xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/$build/bin" >> "$GITHUB_PATH"
-
-      - run: nvim --version
+          for version in $VERSIONS; do
+            mkdir -p "$RUNNER_TEMP/nvim/$version"
+            curl -sSfL --retry 3 -o "$RUNNER_TEMP/nvim.tar.gz" \
+              "https://github.com/neovim/neovim/releases/download/$version/$build.tar.gz"
+            tar xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP/nvim/$version" --strip-components 1
+          done
 
       # tests/test_plugin.lua needs Rex, which runners don't have, so it skips itself here.
       # Run tests/run.sh on your own machine before a release to cover it.
-      - run: tests/run.sh
+      - name: Test every version, even after one fails
+        env:
+          VERSIONS: ${{ matrix.nvim }}
+        run: |
+          failed=""
+          for version in $VERSIONS; do
+            echo "::group::Neovim $version"
+            code=0
+            (
+              export PATH="$RUNNER_TEMP/nvim/$version/bin:$PATH"
+              nvim --version && tests/run.sh
+            ) || code=$?
+            echo "::endgroup::"
+            if [ "$code" = 0 ]; then
+              echo "Neovim $version passed"
+            else
+              echo "::error::The tests failed on Neovim $version"
+              failed="$failed $version"
+            fi
+          done
+          [ -z "$failed" ]
 
   lint:
     name: Workflows and banner
