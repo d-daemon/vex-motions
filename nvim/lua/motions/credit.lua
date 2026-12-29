@@ -8,15 +8,16 @@ local function set(keys)
   for k in keys:gmatch("%S+") do out[k] = true end
   return out
 end
-local OPERATOR = set("d c y")
+local OPERATOR = set("d c y > <lt>")
 local MOTION = set("h j k l w b e W B E ge gE 0 ^ $ g_ _ + - f F t T ; , gg G { } ( ) % / ? n N * # H M L |")
 -- The next key belongs to these, whatever it is.
 local TAKES_CHAR = set("f F t T r g z Z m ' ` q @ [ ] <C-W>")
 
 -- Splits what was typed into normal and visual mode commands: { key, count, op, arg, visual }.
+-- `visual` is the visual mode it was typed in: v, V or \22.
 -- A doubled operator, such as dd, has the key "line".
-local function commands(events, maps)
-  local out, cmd, waiting = {}, {}, nil
+function M.commands(events, maps)
+  local out, cmd, waiting, recording = {}, {}, nil, false
   local function finish() out[#out + 1] = cmd; cmd = {} end
   local function feed(t, visual)
     if waiting == "register" then
@@ -24,6 +25,7 @@ local function commands(events, maps)
     elseif waiting then
       waiting = nil
       if cmd.key == "g" then cmd.key = "g" .. t else cmd.arg = t end
+      if cmd.key == "q" then recording = true end
       finish()
     elseif t == "<Esc>" or t == "<C-C>" then
       cmd = {}
@@ -36,7 +38,8 @@ local function commands(events, maps)
       cmd.op, cmd.digits = t, nil
     else
       cmd.key, cmd.visual = t == cmd.op and "line" or t, visual
-      if t == "/" or t == "?" then waiting = "search"
+      if t == "q" and recording then recording = false; finish() -- the one that ends it takes no register
+      elseif t == "/" or t == "?" then waiting = "search"
       elseif TAKES_CHAR[t] or ((cmd.op or visual) and (t == "i" or t == "a")) then waiting = "char"
       else finish() end
     end
@@ -51,8 +54,8 @@ local function commands(events, maps)
       end
     elseif mode == "n" or mode == "v" or mode == "V" or mode == "\22" then
       if waiting == "search" then waiting, cmd = nil, {} end -- left some other way, such as Backspace
-      local visual = mode ~= "n"
-      local meaning = maps and not waiting and not visual and keymaps.meaning(maps, cmd.op and "o" or "n", ev.key)
+      local visual = mode ~= "n" and mode or nil
+      local meaning = maps and not waiting and keymaps.meaning(maps, visual and "x" or cmd.op and "o" or "n", ev.key)
       for _, t in ipairs(keymaps.tokens(meaning or ev.key)) do feed(t, visual) end
     end
   end
@@ -110,7 +113,7 @@ M.RULES = {
 
 -- maps: your own mappings, if they're in use.
 function M.used(skill, events, maps)
-  for _, c in ipairs(commands(events, maps)) do
+  for _, c in ipairs(M.commands(events, maps)) do
     if M.RULES[skill](c) then return true end
   end
   return false

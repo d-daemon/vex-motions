@@ -8,13 +8,21 @@ function M.setup(buf, win, ch)
   vim.bo[buf].undolevels = -1 -- so `u` can't undo into an empty buffer
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, ch.lines)
   vim.bo[buf].undolevels = 1000
+  vim.bo[buf].shiftwidth, vim.bo[buf].expandtab = 2, true
+  if ch.record then vim.fn.setreg("a", "") end
+  vim.api.nvim_win_call(win, function()
+    for _, keys in ipairs(ch.prepare or {}) do
+      vim.cmd("silent normal! " .. vim.api.nvim_replace_termcodes(keys, true, true, true))
+      vim.cmd("let &l:undolevels = &l:undolevels") -- or u would undo them all at once
+    end
+  end)
   vim.api.nvim_win_set_cursor(win, ch.cursor)
   pcall(function() vim.wo[win].scroll = M.HALF_PAGE end)
 end
 
 -- Any route counts: only where you end up, or what the text becomes, matters.
 function M.reached(buf, win, ch)
-  if vim.api.nvim_get_mode().mode ~= "n" then return false end
+  if vim.api.nvim_get_mode().mode ~= "n" or vim.fn.reg_recording() ~= "" then return false end
   if ch.result then
     return vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), ch.result)
   end

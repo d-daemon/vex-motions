@@ -182,6 +182,60 @@ T.test("a round is as long as the options say, and 10 if that makes no sense", f
   end
 end)
 
+-- A game with this challenge in front.
+local function with_challenge(ch)
+  local all = {}
+  for _, s in ipairs(require("motions.skills").list) do all[s.id] = { box = 2, due = 100, seen = 1 } end
+  store.save("progress.json", { skills = all, placed = true })
+  local c = start()
+  c.lua("Motions.round.queue[1] = { skill = 'dot', challenge = ... }", ch)
+  c.type("<BS>")
+  T.wait("loaded", function() return c.lua("return vim.deep_equal(Motions.round:current().challenge.lines, ...) and Motions.restarts > 0", ch.lines) end)
+  vim.wait(30)
+  c.lua("Motions.restarts = 0")
+  return c
+end
+local make = require("motions.challenges").make
+
+T.test("a macro can be recorded where the challenge asks for one, and only there", function()
+  local c = with_challenge(make("dot", "p", "▮a\nb", "qaA;<Esc>jq@a", "a;\nb;", { record = true }))
+  c.type("qaA;<Esc>jA;<Esc>")
+  vim.wait(80)
+  T.eq({ state(c), c.lua("return vim.fn.reg_recording()") }, { "challenge", "a" }, "the goal waits for the recording")
+  c.type("q")
+  T.wait("solved", function() return state(c) == "feedback" end)
+  c.stop()
+  c = with_challenge(make("dot", "p", "▮a\nb", "qaA;<Esc>jq@a", "a;\nb;", { record = true }))
+  c.type("qaA;<Esc><BS>")
+  T.wait("restarted", function() return c.lua("return Motions.restarts") == 1 end)
+  T.eq(c.lua("return { vim.fn.reg_recording(), vim.fn.getreg('a') }"), { "", "" }, "a restart ends the recording")
+  c.type("qaA;<Esc>jq@a")
+  T.wait("solved", function() return state(c) == "feedback" end)
+  c.stop()
+  c = with_challenge(make("dot", "p", "▮a\nb", "x", "z"))
+  c.type("qa"); vim.wait(50)
+  T.eq(c.lua("return vim.fn.reg_recording()"), "")
+  c.stop()
+end)
+T.test("Backspace and Tab work from visual mode", function()
+  local c = with_challenge(make("dot", "p", "▮a b\nb", "x", "z"))
+  c.type("vw<Tab>")
+  T.wait("hint", function() return c.lua("return Motions.help") == 1 end)
+  T.eq(c.lua("return vim.api.nvim_get_mode().mode"), "n")
+  c.type("Vj<BS>")
+  T.wait("restart", function() return c.lua("return Motions.restarts") == 1 end)
+  T.eq(c.lua("return { vim.api.nvim_get_mode().mode, #Motions.keys }"), { "n", 0 })
+  c.stop()
+end)
+T.test("shows what a prepared text becomes, and a shorter route when there is one", function()
+  local c = with_challenge(make("dot", "p", "▮one two\nb", "u", "one two\nb", { prepare = { "x" }, shorter = "U" }))
+  T.ok(screen_text(c):find("“one two”", 1, true), screen_text(c))
+  c.type("ione<Esc>"); vim.wait(30); c.type("0xxx<Esc>"); vim.wait(30); c.type("io<Esc>")
+  T.wait("solved", function() return state(c) == "feedback" end)
+  T.ok(screen_text(c):find("shorter +U"), screen_text(c))
+  c.stop()
+end)
+
 T.test(":q quits cleanly even with a goal check still queued", function()
   for _, keys in ipairs({ "l:q<CR>", "dt, q:q<CR>", "x:q<CR>", "ihello<Esc>:q<CR>" }) do
     local c = start()

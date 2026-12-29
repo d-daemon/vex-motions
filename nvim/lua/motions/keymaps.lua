@@ -1,13 +1,13 @@
 -- Your own keys. Copies the simple mappings (one key standing for built-in keys, such as H for ^)
 -- out of a Neovim that is already running, and rewrites the game's answers in them.
--- maps = { n = { [lhs] = rhs }, o = {...}, i = {...} }, all in <Key> notation.
+-- maps = { n = { [lhs] = rhs }, o = {...}, x = {...}, i = {...} }, all in <Key> notation.
 local M = {}
 
 -- Runs inside your editor, so mappings that aren't plain built-in commands never leave it.
 -- In insert mode only ways to press Esc are read: other insert mappings can hold private text.
 M.QUERY = [[
   local ok = {}
-  for k in ("h j k l w b e W B E 0 ^ $ f F t T ; , g _ G { } / n N * # % d c y p P D C Y i a I A o O x . <C-D> <C-U> 1 2 3 4 5 6 7 8 9"):gmatch("%S+") do ok[k] = true end
+  for k in ("h j k l w b e W B E 0 ^ $ f F t T ; , g _ G { } / n N * # % d c y p P D C Y i a I A o O x . <C-D> <C-U> - + v V <C-V> u <C-R> r J ~ > <lt> m ' ` q @ 1 2 3 4 5 6 7 8 9"):gmatch("%S+") do ok[k] = true end
   local function tokens(s)
     local out = {}
     while s ~= "" do
@@ -17,7 +17,7 @@ M.QUERY = [[
     return out
   end
   local maps = {}
-  for _, mode in ipairs({ "n", "o", "i" }) do
+  for _, mode in ipairs({ "n", "o", "x", "i" }) do
     local found = vim.empty_dict()
     for _, m in ipairs(vim.api.nvim_get_keymap(mode)) do
       if m.rhs and m.rhs ~= "" and m.expr == 0 and #m.rhs < 20 then
@@ -83,39 +83,51 @@ local function press(maps, mode, token)
   if not taken then return token end
 end
 
-local OPERATOR = { d = true, c = true, y = true }
-local ARGUMENT = { f = true, F = true, t = true, T = true, r = true, g = true }
-local INSERT = { i = true, a = true, I = true, A = true, o = true, O = true, C = true }
+local function set(keys)
+  local out = {}
+  for k in keys:gmatch("%S+") do out[k] = true end
+  return out
+end
+local OPERATOR = set("d c y > <lt>")
+local ARGUMENT = set("f F t T r g m ' ` \" @") -- the next key belongs to these
+local INSERT = set("i a I A o O C")
+local VISUAL = set("v V <C-V>")
+-- In visual mode: these act on the selection and end it, or act and start typing.
+local ENDS, TYPES = set("d x y u U ~ J > <lt> p D Y <Esc>"), set("c s I A C")
 
 -- Rewrites built-in keys as yours. Only commands change: text, searches, and the character after f
 -- are typed as they are. Returns nil if some command can't be typed with these mappings.
 function M.translate(keys, maps)
-  local out, mode, operator, literal = {}, "n", nil, nil
+  -- mode: n, x (visual) or i. literal: what the next keys are, if not commands, and `after` the mode then.
+  local out, mode, operator, literal, after, selecting, recording = {}, "n", nil, nil, nil, nil, false
   for _, t in ipairs(M.tokens(keys)) do
-    local function after_command(insert)
-      operator, mode = nil, insert and "i" or "n"
-    end
     if mode == "i" then
       if t == "<Esc>" then mode = "n" end
       out[#out + 1] = t
-    elseif literal == "search" then
-      if t == "<CR>" then literal = nil; after_command(operator == "c") end
-      out[#out + 1] = t
-    elseif literal == "char" then
-      literal = nil
-      after_command(operator == "c")
+    elseif literal then
+      if literal == "char" or t == "<CR>" then literal, operator, mode = nil, nil, after end
       out[#out + 1] = t
     else
-      local key = t:match("^[1-9]$") and t or press(maps, operator and "o" or "n", t)
+      local name = t:find("^<C%-%a>$") and t:upper() or t
+      local digit = t:match("^[1-9]$")
+      local key = digit or press(maps, operator and "o" or mode, name)
       if not key then return nil end
-      out[#out + 1] = key
-      if t:match("^[1-9]$") then -- a count: still waiting for the command
-      elseif t == "/" then literal = "search"
-      elseif ARGUMENT[t] then literal = "char"
-      elseif operator and (t == "i" or t == "a") then literal = "char"
-      elseif operator then after_command(operator == "c")
-      elseif OPERATOR[t] then operator = t
-      elseif INSERT[t] then after_command(true) end
+      out[#out + 1] = key == name and t or key
+      local done = operator == "c" and "i" or mode -- the mode once this command is complete
+      if digit then -- a count: still waiting for the command
+      elseif name == "/" then literal, after = "search", done
+      elseif name == "q" and recording then recording = false
+      elseif name == "q" then recording, literal, after = true, "char", mode
+      elseif ARGUMENT[name] then literal, after = "char", name == "r" and "n" or done
+      elseif (operator or mode == "x") and (name == "i" or name == "a") then literal, after = "char", done
+      elseif operator then operator, mode = nil, done
+      elseif mode == "x" then
+        if ENDS[name] or name == selecting then mode = "n"
+        elseif TYPES[name] then mode = "i"
+        elseif VISUAL[name] then selecting = name end
+      elseif OPERATOR[name] then operator = name
+      elseif VISUAL[name] then mode, selecting = "x", name
+      elseif INSERT[name] then mode = "i" end
     end
   end
   return table.concat(out)
@@ -135,7 +147,7 @@ local active = {}
 function M.apply(maps)
   for _, a in ipairs(active) do pcall(vim.keymap.del, a[1], a[2]) end
   active = {}
-  for _, mode in ipairs({ "n", "o", "i" }) do
+  for _, mode in ipairs({ "n", "o", "x", "i" }) do
     for lhs, rhs in pairs(maps and maps[mode] or {}) do
       if pcall(vim.keymap.set, mode, lhs, rhs, { remap = false }) then active[#active + 1] = { mode, lhs } end
     end

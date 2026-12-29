@@ -6,7 +6,9 @@ local M = { all = {} }
 local START, TARGET = "▮", "◎"
 
 -- The id comes from the content, so it stays the same when other challenges are added.
-function M.make(skill, prompt, text, solution, result)
+-- extra, all optional: prepare = edits made before you start, each undone on its own; record = true if q
+-- may record; shorter = a shorter way that uses other keys.
+function M.make(skill, prompt, text, solution, result, extra)
   local id = vim.fn.sha256(table.concat({ text, solution, result or "" }, "\n\n")):sub(1, 8)
   local ch = { id = skill .. "/" .. id, skill = skill, prompt = prompt, solution = solution, lines = {} }
   for i, line in ipairs(vim.split(text, "\n", { plain = true })) do
@@ -24,7 +26,7 @@ function M.make(skill, prompt, text, solution, result)
     ch.lines[i] = line
   end
   if result then ch.result = vim.split(result, "\n", { plain = true }) end
-  return ch
+  return vim.tbl_extend("error", ch, extra or {})
 end
 local function add(...) M.all[#M.all + 1] = M.make(...) end
 

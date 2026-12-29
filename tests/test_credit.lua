@@ -54,6 +54,23 @@ T.test("variations on a skill's own keys count", function()
     T.eq({ play(find(c[1], c[2]), c[3]) }, { true, true }, c[1] .. " with " .. c[3])
   end
 end)
+T.test("reads visual mode, shifts and recordings", function()
+  local function read(keys, lines)
+    vim.cmd("enew!")
+    judge.setup(0, 0, { lines = lines or { "one two", "three", "four" }, cursor = { 1, 0 } })
+    events = {}
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(keys, true, true, true), "tx", false)
+    local typed = events
+    events = nil
+    return vim.tbl_map(function(c) return ("%s%s%s%s"):format(c.count or "", c.op or "", c.key, c.visual and " in " .. vim.fn.keytrans(c.visual) or "") end,
+      credit.commands(typed))
+  end
+  T.eq(read("qaA;<Esc>jq2@a"), { "q", "A", "j", "q", "2@" })
+  T.eq(read("ved"), { "v", "e in v", "d in v" })
+  T.eq(read("Vjd"), { "V", "j in V", "d in V" })
+  T.eq(read("<C-v>jI#<Esc>"), { "<C-V>", "j in <C-V>", "I in <C-V>" })
+  T.eq(read(">><lt><lt>>j"), { ">line", "<lt>line", ">j" })
+end)
 T.test("typed text, arguments and cancelled commands don't count", function()
   T.eq({ play(find("hjkl", "l"), "fd") }, { true, false })
   T.eq({ play(find("dot", "A;<Esc>j."), "A;<Esc>jA;<Esc>") }, { true, false })
