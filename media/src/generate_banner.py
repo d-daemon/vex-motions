@@ -61,7 +61,7 @@ EM = 2048
 CAP = 1490 / EM  # cap height of Inter, as a share of the type size
 
 
-def set_type(font, text, x, y, size, colour, tracking=0.0):
+def set_type(font, text, x, y, size, color, tracking=0.0):
     """Set one line of text with its baseline at y. Tracking is in ems."""
     pen, parts = 0, []
     for i, ch in enumerate(text):
@@ -73,12 +73,12 @@ def set_type(font, text, x, y, size, colour, tracking=0.0):
         else:
             pen += advance
     scale = size / EM
-    return (f'<g fill="{colour}" transform="translate({x:.2f} {y:.2f}) '
+    return (f'<g fill="{color}" transform="translate({x:.2f} {y:.2f}) '
             f'scale({scale:.5f} -{scale:.5f})">' + "".join(parts) + "</g>")
 
 
-def pixels(cells, colour):
-    """Fill a set of (column, row) cells, joining neighbours in a row into one bar."""
+def pixels(cells, color):
+    """Fill a set of (column, row) cells, joining neighbors in a row into one bar."""
     left, runs = W - MARGIN - COLUMNS * PIXEL, []
     for x, y in sorted(cells, key=lambda c: (c[1], c[0])):
         if runs and runs[-1][1] == y and runs[-1][0] + runs[-1][2] == x:
@@ -87,7 +87,7 @@ def pixels(cells, colour):
             runs.append([x, y, 1])
     d = "".join(f"M{left + x * PIXEL} {CAPTION + y * PIXEL}h{n * PIXEL}v{PIXEL}h{-n * PIXEL}z"
                 for x, y, n in runs)
-    return f'<path d="{d}" fill="{colour}"/>'
+    return f'<path d="{d}" fill="{color}"/>'
 
 
 def block(columns, rows):

@@ -30,7 +30,7 @@ body:
 
   - type: textarea
     attributes:
-      label: Expected Behaviour
+      label: Expected Behavior
       description: What is your expected behavior
       placeholder: Please explain what behavior you expected.
     validations:
