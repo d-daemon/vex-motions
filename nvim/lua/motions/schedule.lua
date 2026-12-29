@@ -12,7 +12,8 @@ function M.today()
   return math.floor(os.time({ year = t.year, month = t.month, day = t.day, hour = 12 }) / 86400)
 end
 
--- outcome: "clean", "long" (solved, many keys), "hint", or "miss" (needed the answer).
+-- outcome: "clean", "long" (solved, many keys), "other" (solved without the
+-- skill's own keys), "hint", or "miss" (needed the answer).
 -- Only the first attempt of the day counts, and a box only rises when the skill was due.
 function M.grade(progress, id, outcome, day)
   local e = progress.skills[id]
@@ -35,6 +36,7 @@ function M.grade(progress, id, outcome, day)
 end
 
 -- Placement: a clean solve means this skill and everything it builds on is already known.
+-- "other" says nothing about the skill, so it's left to be taught.
 function M.place(progress, id, outcome, day)
   if outcome == "clean" then
     local function known(sid)
@@ -59,12 +61,13 @@ end
 M.shuffle = shuffle
 
 -- The skills for a round: { ids = {...}, new = {id = true}, spare = {...} }.
+-- A new skill takes two of the round's `size` places: shown with its answer, then asked from memory.
 -- opts: habits (id -> true), blocked (id -> true), size, rand(n)
 function M.pick(progress, day, opts)
   local habits, blocked = opts.habits or {}, opts.blocked or {}
   local ids, new, taken, new_count = {}, {}, {}, 0
   local function take(id, is_new)
-    if taken[id] or blocked[id] or #ids >= opts.size then return end
+    if taken[id] or blocked[id] or #ids + new_count + (is_new and 2 or 1) > opts.size then return end
     if is_new then
       if new_count >= M.MAX_NEW then return end
       new_count = new_count + 1

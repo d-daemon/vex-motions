@@ -57,6 +57,40 @@ T.test("rounds stay mixed for someone who knows everything", function()
   for i, s in ipairs(skills.list) do p.skills[s.id] = { box = 3, due = 40 + i, seen = 1 } end
   for seed = 1, 50 do check_round(p, nil, seed) end
 end)
+T.test("a skill taught in a round is always asked from memory later in it", function()
+  for known = 0, #skills.list - 1 do
+    for seed = 1, 10 do
+      local p = prog()
+      for i = 1, known do p.skills[skills.list[i].id] = { box = 2, due = 40 + i, seen = 1 } end
+      local r, fresh = check_round(p, nil, seed)
+      T.ok(next(fresh), "nothing new with " .. known .. " known")
+      for i, e in ipairs(r.queue) do
+        if e.teach then
+          local asked = false
+          for j = i + 1, #r.queue do asked = asked or (r.queue[j].skill == e.skill and not r.queue[j].teach) end
+          T.ok(asked, e.skill .. " is never asked, with " .. known .. " known")
+        end
+      end
+    end
+  end
+end)
+T.test("one perfect round a day meets every skill within a few weeks", function()
+  for seed = 1, 30 do
+    local p, rand = prog(), T.rand(seed)
+    for day = 1, 28 do
+      local r = R.new({ progress = p, day = day, rand = rand })
+      while r:current() do r:finish("clean") end
+    end
+    T.eq(vim.tbl_count(p.skills), #skills.list, "seed " .. seed)
+  end
+end)
+T.test("solving another way is no proof: placement ignores it, and a round asks again tomorrow", function()
+  local p = prog({ find = { box = 3, due = 10, seen = 1 } })
+  S.place(p, "search", "other", 10)
+  T.eq(p.skills.search, nil)
+  local e = S.grade(p, "find", "other", 10)
+  T.eq({ e.box, e.due }, { 3, 11 })
+end)
 T.test("coach findings are included, and still respect the new-skill cap", function()
   local p = prog({ hjkl = { box = 5, due = 90, seen = 1 }, words = { box = 5, due = 90, seen = 1 } })
   local r = check_round(p, { habits = { count = true, half_page = true, find = true, words = true } }, 3)

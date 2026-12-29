@@ -86,7 +86,7 @@ Tested in Rex for Mac with a local server. The game and coach run on the machine
 
 **How strong is this evidence?** Mixed. The hotkey study was a controlled experiment, but about menus, not Vim. The spacing study had 13 people and found no significant difference in final test scores. The mixing research is about motor skills in general. Nobody has yet measured whether this game works.
 
-There are no lives, timers or streaks. Any keys that reach the goal are right; you just get to see a shorter way.
+There are no lives, timers or streaks. Any keys that reach the goal are right, but a skill only counts as "from memory" if you used its own keys. Otherwise you see them, and it comes back tomorrow.
 
 ## Your own keybinds
 
