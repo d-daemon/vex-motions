@@ -3,7 +3,7 @@
 local skills = require("motions.skills")
 local challenges = require("motions.challenges")
 local schedule = require("motions.schedule")
-local generate = require("motions.generate")
+local generate, realistic = require("motions.generate"), require("motions.realistic")
 local M = {}
 
 M.SIZE, M.PLACEMENT_SIZE, M.GAP = 10, 12, 4
@@ -21,10 +21,10 @@ local function note(list, id)
   while #list > M.RECENT do table.remove(list, 1) end
 end
 
-local function made_up(self, id, shown)
-  for _ = 1, generate[id] and 10 or 0 do
-    local ch = generate[id](self.rand)
-    if self.usable(ch) and not vim.tbl_contains(shown, ch.id) then return ch end
+local function made_up(self, id, shown, source)
+  for _ = 1, source[id] and 10 or 0 do
+    local ch = source[id](self.rand)
+    if ch and self.usable(ch) and not vim.tbl_contains(shown, ch.id) then return ch end
   end
 end
 
@@ -44,7 +44,10 @@ local function next_challenge(self, id, teach)
   -- The whole round is chosen before any of it is played, so count what is already in it too.
   local shown = self.shown[id] or vim.deepcopy((self.progress.recent or {})[id] or {})
   self.shown[id] = shown
-  local ch = not teach and self.rand(2) == 1 and made_up(self, id, shown) or written(self, id, shown)
+  local known = self.progress.skills[id]
+  -- Once you know a skill well, real files are the harder place to use it.
+  local ch = known and known.box >= 3 and not self.placement and self.rand(2) == 1 and made_up(self, id, shown, realistic.SKILLS)
+  ch = ch or not teach and self.rand(2) == 1 and made_up(self, id, shown, generate) or written(self, id, shown)
   note(shown, ch.id)
   return ch
 end
