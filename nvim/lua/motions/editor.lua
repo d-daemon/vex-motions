@@ -21,6 +21,14 @@ function M.sockets(pid)
       end
     end
   end
+  -- A killed Neovim leaves its socket behind, and its process id can be reused: keep the ones that answer.
+  if #found > 1 then
+    found = vim.tbl_filter(function(path)
+      local chan = M.connect(path)
+      if chan then vim.fn.chanclose(chan) end
+      return chan ~= nil
+    end, found)
+  end
   return found
 end
 

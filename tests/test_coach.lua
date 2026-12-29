@@ -49,6 +49,18 @@ T.test("notices a run, suggests once you pause, and saves only the skill and a c
   c.stop(); ed.stop()
 end)
 
+T.test("ignores the socket a killed Neovim left behind, even if its process id was reused", function()
+  local dead, ed = editor(), editor()
+  local stale, live = dead.lua("return vim.v.servername"), ed.lua("return vim.v.servername")
+  vim.uv.kill(dead.pid, "sigkill")
+  T.wait("killed", function() return vim.fn.jobwait({ dead.id }, 0)[1] ~= -1 end)
+  local reused = vim.fs.dirname(stale) .. "/nvim." .. ed.pid .. ".0"
+  T.ok(vim.uv.fs_rename(stale, reused))
+  T.eq(require("motions.editor").sockets(tostring(ed.pid)), { live })
+  vim.fn.delete(reused)
+  ed.stop()
+end)
+
 T.test("private text never leaves the editor", function()
   local ed = editor(); local c = coach(ed)
   -- Q, V, X, Z, # and K stand for private text, in every place a person can type some.
