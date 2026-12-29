@@ -3,7 +3,6 @@ local T = dofile("tests/t.lua")
 local challenges, judge = require("motions.challenges"), require("motions.judge")
 local credit, skills = require("motions.credit"), require("motions.skills")
 local keymaps = require("motions.keymaps")
-vim.o.lines, vim.o.columns = 30, 90
 
 local events
 vim.on_key(function(_, typed)
@@ -40,7 +39,14 @@ T.test("other routes reach the goal without using the skill", function()
     { "to_end", "D", "d$" }, { "lines", "dd", "Vd" }, { "insert_ends", "A;<Esc>", "$a;<Esc>" },
     { "find_repeat", "f,;;", "3f," }, { "around_word", "daw", "bdw" }, { "star", "*", "G$b" },
     { "half_page", "<C-d>", "6j" }, { "dot", "dd..", "3dd" }, { "find_operator", "dt,", "dw" },
-    { "file_ends", "gg", "26k" }, { "open_line", "otwo<Esc>", "A<CR>two<Esc>" },
+    { "file_ends", "gg", "26k" }, { "line_above", "-", "k^" },
+    { "visual_char", "viwd", "diw" }, { "visual_char", "viwd", "viw<Esc>diw" }, { "visual_line", "V2jd", "3dd" },
+    { "visual_line", "V2jd", "v2j$d" }, { "visual_block", "<C-v>jjI#<Esc>", "I#<Esc>j.j." },
+    { "undo", "u", "Obeta<Esc>" }, { "redo", "<C-r>", "dd" }, { "replace", "ra", "sa<Esc>" }, { "join", "J", "A two<Esc>jdd" },
+    { "case", "~", "rH" }, { "indent", ">>", "I  <Esc>" }, { "indent_motion", ">j", ">>j." },
+    { "paragraph_object", "dap", "kd2j" }, { "tag_object", "cithi<Esc>", "T>ct<lt>hi<Esc>" }, { "bracket_object", "di[", "T[dt]" },
+    { "marks", "maGA;<Esc>`adw", "GA;<Esc>gg0wdw" }, { "macro", "qaA;<Esc>jq3@a", "A;<Esc>j.j.j." },
+    { "macro", "qaA;<Esc>jq3@a", "qaA;<Esc>qj.j.j." }, { "open_line", "otwo<Esc>", "A<CR>two<Esc>" },
   }) do
     T.eq({ play(find(c[1], c[2]), c[3]) }, { true, false }, c[1] .. " with " .. c[3])
   end
@@ -49,10 +55,30 @@ T.test("variations on a skill's own keys count", function()
   for _, c in ipairs({
     { "hjkl", "jj", "2j" }, { "words", "ww", "2w" }, { "search", "/cat<CR>nn", "/cat three<CR>" },
     { "search", "/bug<CR>N", "?bug<CR>" }, { "delete", "d2w", "2dw" }, { "inner_pair", "di(", "dib" },
-    { "yank", "yiw$p", '"ayiw$"ap' }, { "count", "4w", "2w2w" },
+    { "yank", "yiw$p", '"ayiw$"ap' }, { "count", "4w", "2w2w" }, { "visual_char", "viwd", "viwx" }, { "indent_motion", ">j", ">+" }, { "marks", "maGA;<Esc>`adw", "mxGA;<Esc>`xdw" },
+    { "macro", "qaA;<Esc>jq3@a", "qbA;<Esc>jq@b@@@@" }, { "inner_pair", "di(", "di)" }, { "visual_line", "V2jd", "Vjjx" },
+    { "visual_block", "<C-v>jjI#<Esc>", "<C-v>2jI#<Esc>" },
   }) do
     T.eq({ play(find(c[1], c[2]), c[3]) }, { true, true }, c[1] .. " with " .. c[3])
   end
+end)
+T.test("reads visual mode, shifts and recordings", function()
+  local function read(keys, lines)
+    vim.cmd("enew!")
+    judge.setup(0, 0, { lines = lines or { "one two", "three", "four" }, cursor = { 1, 0 } })
+    events = {}
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(keys, true, true, true), "tx", false)
+    local typed = events
+    events = nil
+    return vim.tbl_map(function(c) return ("%s%s%s%s"):format(c.count or "", c.op or "", c.key, c.visual and " in " .. vim.fn.keytrans(c.visual) or "") end,
+      credit.commands(typed))
+  end
+  T.eq(read("qaA;<Esc>jq2@a"), { "q", "A", "j", "q", "2@" })
+  T.eq(read("ved"), { "v", "e in v", "d in v" })
+  T.eq(read("Vjd"), { "V", "j in V", "d in V" })
+  T.eq(read("<C-v>jI#<Esc>"), { "<C-V>", "j in <C-V>", "I in <C-V>" })
+  T.eq(read("raw"), { "r", "w" }); T.eq(read("ver*w"), { "v", "e in v", "r in v", "w" })
+  T.eq(read(">><lt><lt>>j"), { ">line", "<lt>line", ">j" })
 end)
 T.test("typed text, arguments and cancelled commands don't count", function()
   T.eq({ play(find("hjkl", "l"), "fd") }, { true, false })

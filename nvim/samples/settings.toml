@@ -1,0 +1,100 @@
+# Settings for a small web service.
+# Every value here can be replaced by an environment variable.
+
+[service]
+name = "bookshelf"
+version = "2.4.1"
+description = "Keeps track of books, readers and loans"
+default_language = "en"
+languages = ["en", "de", "fr", "pt"]
+
+[server]
+host = "127.0.0.1"
+port = 8080
+workers = 4
+request_timeout = 30 # seconds
+shutdown_timeout = 10
+max_body_size = 1048576 # bytes, so one megabyte
+
+[server.limits]
+requests_per_minute = 120
+burst = 20
+excluded_paths = ["/health", "/metrics"]
+
+[database]
+driver = "sqlite"
+path = "data/bookshelf.db"
+pool_size = 8
+busy_timeout = 5000 # milliseconds
+migrations = "migrations"
+
+[database.backup]
+enabled = true
+folder = "data/backups"
+schedule = "03:30"
+keep_daily = 7
+keep_weekly = 4
+
+[cache]
+enabled = true
+backend = "memory"
+max_items = 2000
+default_ttl = 300 # seconds
+
+# Pages that change rarely can stay in the cache for longer.
+[[cache.rules]]
+path = "/covers/*"
+ttl = 86400
+
+[[cache.rules]]
+path = "/authors/*"
+ttl = 3600
+
+[search]
+min_length = 3
+max_results = 50
+fuzzy = true
+weights = [
+  [10, 4, 1],
+  [8, 3, 1],
+  [6, 2, 1],
+]
+stop_words = ["a", "an", "and", "of", "the"]
+
+[loans]
+max_books = 6
+loan_days = 21
+renewals = 2
+reminder_days = [7, 2, 0]
+late_fee = 0.25
+late_fee_limit = 10.0
+
+[mail]
+enabled = false
+sender = "library@example.com"
+server = "mail.example.com"
+port = 587
+retry_delays = [10, 60, 300]
+
+[mail.templates]
+reminder = "templates/reminder.txt"
+overdue = "templates/overdue.txt"
+welcome = "templates/welcome.txt"
+
+[logging]
+level = "info"
+format = "text"
+file = "logs/bookshelf.log"
+rotate_size = 10485760
+rotate_count = 5
+
+[logging.levels]
+database = "warning"
+cache = "warning"
+mail = "debug"
+
+[features]
+reading_lists = true
+reviews = true
+recommendations = false
+export_formats = ["csv", "json"]

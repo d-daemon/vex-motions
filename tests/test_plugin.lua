@@ -21,5 +21,14 @@ if vim.fn.executable("rex") == 1 then
     T.eq(code, 0, out)
     T.ok(out:find("actions: 2") and out:find("bindings: 2"), out)
   end)
+  T.test("the other options are checked by Rex's own Lua", function()
+    local code, out = check('{ round_size = 5, coach_off = { "k_caret", "dd_run" }, coach_position = "right" }')
+    T.eq(code, 0, out)
+    T.ok(out:find("actions: 2") and not out:find("error"), out)
+    for setup, want in pairs({ ['{ round_size = 50 }'] = "5 to 30", ['{ coach_off = { "nope" } }'] = "k_caret" }) do
+      code, out = check(setup)
+      T.ok(code ~= 0 and out:find(want, 1, true), setup .. ": " .. out)
+    end
+  end)
 end
 T.done()

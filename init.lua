@@ -7,6 +7,8 @@
 --   key        bind "Play Today's Round" to this key
 --   coach_key  bind "Toggle Coach" to this key
 --   coach_position  where the coach opens: "below" your editor (default) or to the "right"
+--   round_size  challenges in a round, from 5 to 30 (default 10)
+--   coach_off  a list of coach suggestions to turn off, such as { "k_caret" }. See the README.
 --   nvim       the Neovim to run the game in (default "nvim", found the way your shell finds it)
 --   state_dir  where progress is kept (default ~/.local/state/vex-motions)
 
@@ -93,6 +95,18 @@ local function with(opts)
   local P = {}
   local position = opts.coach_position or "below"
   if not POSITIONS[position] then error('vex-motions: coach_position must be "below" or "right"', 0) end
+  local round_size = opts.round_size or 10
+  if opts.round_size == false or type(round_size) ~= "number" or round_size % 1 ~= 0 or round_size < 5 or round_size > 30 then
+    error("vex-motions: round_size must be a whole number from 5 to 30", 0)
+  end
+  if opts.coach_off ~= nil then
+    local ids, known = dofile(ROOT .. "/nvim/lua/motions/habits.lua").IDS, {}
+    for _, id in ipairs(ids) do known[id] = true end
+    local fine = type(opts.coach_off) == "table"
+    for i, id in pairs(fine and opts.coach_off or {}) do fine = fine and type(i) == "number" and known[id] end
+    if not fine then error("vex-motions: coach_off must be a list of these: " .. table.concat(ids, ", "), 0) end
+  end
+  P.round_size = ("%d"):format(round_size)
   local home = os.getenv("HOME") or "~"
   local state_dir = opts.state_dir and opts.state_dir:gsub("^~", home) or nil
 
@@ -122,7 +136,7 @@ local function with(opts)
     local f = must(io.open(on_file, "w"))
     f:write(id)
     f:close()
-    local args = rex.json.encode{ root = ROOT, id = id, pid = pid, nvim = opts.nvim, state_dir = opts.state_dir, coach_position = opts.coach_position }
+    local args = rex.json.encode{ root = ROOT, id = id, pid = pid, nvim = opts.nvim, state_dir = opts.state_dir, coach_position = opts.coach_position, coach_off = opts.coach_off }
     -- Rex runs this without your shell's PATH, so rex may not be on it. But then its server, which is the
     -- same program, is what started this. Tries again for a while, because Rex may still be starting.
     must(rex.exec.start({ "sh", "-c", [[
@@ -147,7 +161,8 @@ local function with(opts)
     local share, direction = coach_share(), POSITIONS[position].direction
     local split = must(rex.session.new_split{ anchor_id = block_id, direction = direction, side = "after", ratio = 1 - share,
       focus = false, layout = P.pane(COACH, "coach.lua",
-        { MOTIONS_PID = pid, MOTIONS_POSITION = position, MOTIONS_SHARE = tostring(share) }) })
+        { MOTIONS_PID = pid, MOTIONS_POSITION = position, MOTIONS_SHARE = tostring(share),
+          MOTIONS_COACH_OFF = opts.coach_off and table.concat(opts.coach_off, ",") or nil }) })
     local coach = split.block_ids[#split.block_ids]
     keep_ratio(split.split_ids[1], { direction = direction, before_block_id = block_id, after_block_id = coach, ratio = 1 - share })
     return coach
@@ -201,7 +216,8 @@ function M.setup(opts)
       local open = find_blocks(PLAY)[1]
       if open then must(rex.session.focus_block{ block_id = open }); return { block_id = open } end
       local layer = must(rex.session.new_layer{ bounds = { 0.15, 0.1, 0.7, 0.78 }, focus = true,
-        layout = P.pane(PLAY, "play.lua", { MOTIONS_HIDDEN = hidden_chords(), MOTIONS_PID = focused_nvim(ctx) }) })
+        layout = P.pane(PLAY, "play.lua", { MOTIONS_HIDDEN = hidden_chords(), MOTIONS_PID = focused_nvim(ctx),
+          MOTIONS_ROUND_SIZE = P.round_size }) })
       return { block_id = layer.block_ids[1] }
     end,
   }

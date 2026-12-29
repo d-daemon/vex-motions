@@ -2,6 +2,8 @@
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 package.path = root .. "/nvim/lua/?.lua;" .. root .. "/?.lua;" .. package.path
 local T = { root = root, failed = 0, passed = 0 }
+-- Don't change the screen size in a test that replays challenges. Neovim 0.12 and older can crash when a
+-- headless one that was resized runs a search and then a block insert. A real terminal is fine.
 vim.o.showmode = false
 vim.opt.shortmess:append("sS")
 vim.env.MOTIONS_STATE = vim.fn.tempname()

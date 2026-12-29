@@ -3,9 +3,11 @@
 local skills = require("motions.skills")
 local challenges = require("motions.challenges")
 local schedule = require("motions.schedule")
+local generate, realistic = require("motions.generate"), require("motions.realistic")
 local M = {}
 
 M.SIZE, M.PLACEMENT_SIZE, M.GAP = 10, 12, 4
+M.RECENT = 6 -- snippets remembered for each skill, so they aren't shown again soon
 -- Spread across the course, hardest first: solving one also settles what it builds on.
 M.PLACEMENT = { "find_operator", "inner_pair", "search", "to_end", "count", "yank", "open_line",
   "inner_quote", "file_ends", "lines", "words", "insert_ends" }
@@ -13,22 +15,51 @@ M.PLACEMENT = { "find_operator", "inner_pair", "search", "to_end", "count", "yan
 local Round = {}
 Round.__index = Round
 
-local function next_challenge(self, id)
-  local bag = self.bags[id]
-  if not bag or #bag == 0 then
-    bag = schedule.shuffle(vim.tbl_filter(self.usable, challenges.for_skill(id)), self.rand)
-    self.bags[id] = bag
+-- Adds a snippet to the end of a list of the latest ones.
+local function note(list, id)
+  list[#list + 1] = id
+  while #list > M.RECENT do table.remove(list, 1) end
+end
+
+local function made_up(self, id, shown, source)
+  for _ = 1, source[id] and 10 or 0 do
+    local ch = source[id](self.rand)
+    if ch and self.usable(ch) and not vim.tbl_contains(shown, ch.id) then return ch end
   end
-  return table.remove(bag)
+end
+
+-- One of the hand-written snippets: any that wasn't shown lately, or else the one shown longest ago.
+local function written(self, id, shown)
+  local fresh, oldest, age = {}, nil, nil
+  for _, ch in ipairs(vim.tbl_filter(self.usable, challenges.for_skill(id))) do
+    local at
+    for i, seen in ipairs(shown) do if seen == ch.id then at = i end end
+    if not at then fresh[#fresh + 1] = ch
+    elseif not age or at < age then oldest, age = ch, at end
+  end
+  return #fresh > 0 and fresh[self.rand(#fresh)] or oldest
+end
+
+local function next_challenge(self, id, teach)
+  -- The whole round is chosen before any of it is played, so count what is already in it too.
+  local shown = self.shown[id] or vim.deepcopy((self.progress.recent or {})[id] or {})
+  self.shown[id] = shown
+  local known = self.progress.skills[id]
+  -- Once you know a skill well, real files are the harder place to use it.
+  local ch = known and known.box >= 3 and not self.placement and self.rand(2) == 1 and made_up(self, id, shown, realistic.SKILLS)
+  ch = ch or not teach and self.rand(2) == 1 and made_up(self, id, shown, generate) or written(self, id, shown)
+  note(shown, ch.id)
+  return ch
 end
 
 local function entry(self, id, fields)
-  return vim.tbl_extend("force", { skill = id, challenge = next_challenge(self, id) }, fields or {})
+  fields = fields or {}
+  return vim.tbl_extend("force", { skill = id, challenge = next_challenge(self, id, fields.teach) }, fields)
 end
 
--- opts: progress, day, rand, habits, blocked, placement, usable(challenge)
+-- opts: progress, day, rand, habits, blocked, placement, size, usable(challenge)
 function M.new(opts)
-  local self = setmetatable({ progress = opts.progress, day = opts.day, rand = opts.rand, bags = {}, queue = {},
+  local self = setmetatable({ progress = opts.progress, day = opts.day, rand = opts.rand, shown = {}, queue = {},
     index = 1, results = {}, requeued = {}, placement = opts.placement or false,
     usable = opts.usable or function() return true end }, Round)
   if self.placement then
@@ -37,13 +68,17 @@ function M.new(opts)
     end
     return self
   end
+  local size = opts.size or M.SIZE
+  -- A short round has room for one new skill, or it would all be new. A first round has nothing else to
+  -- mix in, so it always gets two.
+  local max_new = (size >= 8 or not next(opts.progress.skills)) and schedule.MAX_NEW or 1
   local pick = schedule.pick(opts.progress, opts.day,
-    { habits = opts.habits, blocked = opts.blocked, size = M.SIZE, rand = opts.rand })
+    { habits = opts.habits, blocked = opts.blocked, size = size, max_new = max_new, rand = opts.rand })
   self.ids = pick.ids
   -- Deal whole passes through the skills, so each comes up about equally often. New skills lead the
   -- first two: shown with the answer, then asked from memory before the round runs out of places.
   local passes = 0
-  while #self.queue < M.SIZE do
+  while #self.queue < size do
     passes = passes + 1
     local pass, rest = {}, {}
     for _, id in ipairs(schedule.shuffle(vim.deepcopy(pick.ids), self.rand)) do
@@ -55,7 +90,7 @@ function M.new(opts)
       pass[1], pass[2] = pass[2], pass[1]
     end
     for _, id in ipairs(pass) do
-      if #self.queue < M.SIZE then
+      if #self.queue < size then
         self.queue[#self.queue + 1] = entry(self, id, { teach = passes == 1 and pick.new[id] or nil })
       end
     end
@@ -99,6 +134,11 @@ end
 -- Records how the current challenge went and moves on. Returns false when the round is over.
 function Round:finish(outcome)
   local e = self:current()
+  if e.challenge.id then
+    self.progress.recent = self.progress.recent or {}
+    self.progress.recent[e.skill] = self.progress.recent[e.skill] or {}
+    note(self.progress.recent[e.skill], e.challenge.id)
+  end
   if self.placement then
     schedule.place(self.progress, e.skill, outcome, self.day)
   elseif not e.teach then

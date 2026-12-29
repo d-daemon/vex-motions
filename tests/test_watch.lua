@@ -32,6 +32,7 @@ local function rex_with(panes)
         local id = "coach" .. R.n
         panes[id] = { tab = panes[s.anchor_id].tab, label = "Vex Motions Coach", name = "nvim", pid = 900 + R.n }
         R.opened[#R.opened + 1] = s.anchor_id
+        R.env = s.layout.options.env
         return { block_ids = { id }, split_ids = { "s" .. R.n } }
       end },
   }
@@ -39,7 +40,7 @@ local function rex_with(panes)
 end
 local on_file = store.dir() .. "/coach_on"
 local function is_on() return vim.uv.fs_stat(on_file) ~= nil end
-local function setup() dofile("init.lua").setup({ state_dir = store.dir() }) end
+local function setup(extra) dofile("init.lua").setup(vim.tbl_extend("force", { state_dir = store.dir() }, extra or {})) end
 local function toggle(R, pane) return R.actions.vex_motions_coach.run({ block_id = pane, session_id = "s" }) end
 -- Runs the script the plugin last started, with the arguments it was given.
 local function watch(R)
@@ -69,6 +70,22 @@ T.test("turning it on opens it now, and with each Neovim after that, in any tab"
   T.eq(R.opened, { "a", "b" })
   event("b", 50, nil, "zsh")
   T.eq(#R.opened, 2, "only for Neovim")
+end)
+
+T.test("rules turned off stay off, in the coach you open and in the ones that open by themselves", function()
+  fresh()
+  local panes = { a = { tab = 1, pid = 1 }, b = { tab = 2 } }
+  local R = rex_with(panes)
+  setup({ coach_off = { "k_caret", "dd_run" } }); toggle(R, "a")
+  T.eq(R.env.MOTIONS_COACH_OFF, "k_caret,dd_run")
+  R.env = nil
+  local event = watch(R)
+  panes.b.pid = 2; event("b", 2)
+  T.eq(R.env.MOTIONS_COACH_OFF, "k_caret,dd_run")
+  for _, bad in ipairs({ { "k_carrot" }, "k_caret", { 3 }, { k_caret = true } }) do
+    local ok, err = pcall(setup, { coach_off = bad })
+    T.ok(not ok and err:find("coach_off") and err:find("k_caret") and err:find("dd_run"), tostring(err))
+  end
 end)
 
 T.test("closing it by hand lasts for that Neovim, and the next one gets it again", function()

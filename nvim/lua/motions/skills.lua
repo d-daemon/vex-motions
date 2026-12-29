@@ -1,5 +1,5 @@
 -- What the game teaches, in teaching order. `say` is the phrase that explains the keys: it is
--- shown as the first hint (without the keys) and can be spoken aloud.
+-- shown as the first hint (without the keys).
 local M = {}
 
 M.list = {
@@ -28,6 +28,22 @@ M.list = {
   { id = "half_page", keys = "Ctrl-d Ctrl-u", say = "half a page down or up", needs = { "file_ends" }, chords = { "ctrl+d", "ctrl+u" } },
   { id = "find_operator", keys = "dt, cf)", say = "verb, then till or through a character", needs = { "find", "change" } },
   { id = "dot", keys = ".", say = "repeat the last change", needs = { "change", "find_repeat" } },
+  { id = "line_above", keys = "- +", say = "first letter of the line above, or below", needs = { "hjkl", "line_ends" } },
+  { id = "visual_char", keys = "v + motion", say = "select, then act on the selection", needs = { "delete" } },
+  { id = "visual_line", keys = "V", say = "select whole lines, then act on them", needs = { "lines" } },
+  { id = "visual_block", keys = "Ctrl-v", say = "select a block, then act on every line of it", needs = { "visual_char" }, chords = { "ctrl+v" } },
+  { id = "undo", keys = "u", say = "undo the last change", needs = { "delete" } },
+  { id = "redo", keys = "Ctrl-r", say = "redo what you just undid", needs = { "undo" }, chords = { "ctrl+r" } },
+  { id = "replace", keys = "r", say = "replace one character", needs = { "hjkl" } },
+  { id = "join", keys = "J", say = "join the next line to this one", needs = { "lines" } },
+  { id = "case", keys = "~", say = "switch between small and capital letters", needs = { "hjkl" } },
+  { id = "indent", keys = ">> <<", say = "shift the line right or left", needs = { "lines" } },
+  { id = "indent_motion", keys = "> + motion", say = "shift, then say how far", needs = { "indent", "count" } },
+  { id = "paragraph_object", keys = "dip dap", say = "inside a paragraph, or around it with its blank line", needs = { "inner_word", "paragraph" } },
+  { id = "tag_object", keys = "cit dit", say = "change or delete, inside the tag", needs = { "inner_pair" } },
+  { id = "bracket_object", keys = "ci[ di[", say = "change or delete, inside the square brackets", needs = { "inner_pair" } },
+  { id = "marks", keys = "ma `a", say = "mark a place, then jump back to it", needs = { "file_ends" } },
+  { id = "macro", keys = "qa q @a", say = "record keys, stop, then play them back", needs = { "dot", "count" } },
 }
 
 M.by_id = {}

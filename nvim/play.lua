@@ -17,6 +17,10 @@ local SLOW = { h = true, j = true, k = true, l = true, ["<Up>"] = true, ["<Down>
 
 math.randomseed(tonumber(vim.env.MOTIONS_SEED) or vim.uv.hrtime() % 2147483647)
 local G = { state = "start", day = tonumber(vim.env.MOTIONS_DAY) or schedule.today() }
+do -- the plugin checks this too, but the game must never fail to start over it
+  local n = tonumber(vim.env.MOTIONS_ROUND_SIZE)
+  G.round_size = n and n % 1 == 0 and n >= 5 and n <= 30 and n or rounds.SIZE
+end
 _G.Motions = G -- the tests look in here
 
 local progress, damaged = store.load("progress.json", { skills = {} })
@@ -24,6 +28,7 @@ progress.settings = progress.settings or {}
 G.progress = progress
 
 local blocked = {}
+G.blocked = blocked
 do -- skills whose keys Rex takes before Neovim sees them
   local hidden = {}
   for chord in (vim.env.MOTIONS_HIDDEN or ""):gmatch("[^,]+") do hidden[chord] = true end
@@ -46,10 +51,11 @@ do
   if keymaps.count(yours) == 0 then yours = nil end
 end
 local function my_keys() return progress.settings.my_keys and yours or nil end
-local function answer(ch)
+local function in_my_keys(keys)
   local maps = my_keys()
-  return maps and keymaps.translate(ch.solution, maps) or ch.solution
+  return maps and keymaps.translate(keys, maps) or keys
 end
+local function answer(ch) return in_my_keys(ch.solution) end
 local function label(s) return keymaps.label(s.keys, my_keys()) end
 
 -- Typed keys that mean h, j, k, l or an arrow, with whichever keys are in use.
@@ -64,23 +70,15 @@ use_keys()
 
 ui.options()
 local screen = ui.open()
-local show_feedback, show_challenge, show_summary, start_round, load_text_again
+local show_feedback, show_challenge, show_summary, show_progress, welcome, start_round, load_text_again
 
-local function map(buf, lhs, fn)
+local function map(buf, lhs, fn, modes)
   for _, k in ipairs(type(lhs) == "table" and lhs or { lhs }) do
-    vim.keymap.set("n", k, fn, { buffer = buf, nowait = true, silent = true })
+    vim.keymap.set(modes or "n", k, fn, { buffer = buf, nowait = true, silent = true })
   end
 end
 local function quit() vim.cmd("qall!") end
-local function speech_line() return "v voice " .. (progress.settings.voice and "on" or "off") end
-local function toggle_voice(redraw)
-  return function()
-    progress.settings.voice = not progress.settings.voice or nil
-    store.save("progress.json", progress)
-    redraw()
-  end
-end
-local function keys_line() return "k my keys " .. (my_keys() and "on" or "off") end
+local function keys_line() return "m my keys " .. (my_keys() and "on" or "off") end
 -- Returns a line to show, explaining what changed.
 local function toggle_keys()
   if not yours then
@@ -91,16 +89,13 @@ local function toggle_keys()
   use_keys()
   return my_keys() and ("Using %d of your own mappings."):format(keymaps.count(yours)) or "Using Vim's standard keys."
 end
-local function speak(text)
-  if progress.settings.voice and vim.fn.executable("say") == 1 then vim.fn.jobstart({ "say", text }) end
-end
 
 local function challenge_footer(note)
   local e, s = G.round:current(), skills.by_id[G.round:current().skill]
   local ch, lines = e.challenge, {}
-  if ch.result and #ch.result == #ch.lines then
+  if ch.result and #ch.result == #G.before then
     for i, l in ipairs(ch.result) do
-      if l ~= ch.lines[i] then lines[1] = "becomes:  “" .. l .. "”"; break end
+      if l ~= G.before[i] then lines[1] = "becomes:  “" .. l .. "”"; break end
     end
   end
   if e.teach or G.help == 2 then
@@ -114,18 +109,26 @@ local function challenge_footer(note)
   screen:footer(lines)
 end
 
+-- Back to plain normal mode, from a selection or a recording.
+local function settle()
+  if api.nvim_get_mode().mode ~= "n" then vim.cmd("normal! \27") end
+  if vim.fn.reg_recording() ~= "" then vim.cmd("normal! q") end
+end
+
 local function load_text()
+  settle()
   local e = G.round:current()
   local buf = screen:text(e.challenge)
   G.buf, G.keys, G.typed, G.run, G.run_key = buf, {}, {}, 0, nil
-  map(buf, "<BS>", function() G.restarts = G.restarts + 1; load_text_again() end)
+  G.before = api.nvim_buf_get_lines(buf, 0, -1, false) -- not e.challenge.lines: some start with edits made
+  map(buf, "<BS>", function() G.restarts = G.restarts + 1; load_text_again() end, { "n", "x" })
   map(buf, "<Tab>", function()
     if G.round.placement and not G.outcome then return G.finish("miss") end
     if e.teach or G.help == 2 then return end
     G.help = G.help + 1
     load_text_again()
-  end)
-  map(buf, "q", function() end) -- no accidental macro recording
+  end, { "n", "x" })
+  if not e.challenge.record then map(buf, "q", function() end, { "n", "x" }) end -- no accidental macro recording
 end
 function load_text_again() load_text(); challenge_footer() end
 
@@ -164,26 +167,25 @@ end
 function show_feedback(e, par, outcome)
   G.state = "feedback"
   local s, mine = skills.by_id[e.skill], ui.pretty(table.concat(G.keys))
-  local function redraw()
-    local lines = {}
-    if #G.keys <= par and outcome ~= "other" then
-      lines[1] = { ("✓  %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
-    else
-      lines[1] = { ("✓  you   %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
-      lines[2] = ("   try   %s     %d key%s"):format(ui.pretty(answer(e.challenge)), par, par == 1 and "" or "s")
-    end
-    lines[#lines + 1] = "   " .. label(s) .. ":  " .. s.say
-    lines[#lines + 1] = { "Space next   Backspace again   " .. speech_line() .. "   q quit", "MotionsDim" }
-    screen:footer(lines)
+  local lines = {}
+  if #G.keys <= par and outcome ~= "other" then
+    lines[1] = { ("✓  %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
+  else
+    lines[1] = { ("✓  you   %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
+    lines[2] = ("   try   %s     %d key%s"):format(ui.pretty(answer(e.challenge)), par, par == 1 and "" or "s")
   end
-  redraw()
+  local shorter = e.challenge.shorter and in_my_keys(e.challenge.shorter)
+  if shorter and #G.keys > judge.par(shorter) then
+    lines[#lines + 1] = ("   shorter   %s     %d key%s"):format(ui.pretty(shorter), judge.par(shorter), judge.par(shorter) == 1 and "" or "s")
+  end
+  lines[#lines + 1] = "   " .. label(s) .. ":  " .. s.say
+  lines[#lines + 1] = { "Space next   Backspace again   q quit", "MotionsDim" }
+  screen:footer(lines)
   vim.bo[G.buf].modifiable = false
   map(G.buf, { "<Space>", "<CR>" }, function() G.finish(G.outcome) end)
   map(G.buf, "<BS>", open_challenge)
   map(G.buf, "<Tab>", function() end)
-  map(G.buf, "v", toggle_voice(redraw))
   map(G.buf, "q", quit)
-  speak(s.say)
 end
 
 function show_summary()
@@ -210,11 +212,24 @@ function show_summary()
   end
   local buf = screen:page(lines)
   local function footer(note)
-    screen:footer({ note or "", { (r.placement and "Space first round" or "Space another round") .. "   " .. keys_line() .. "   q quit", "MotionsDim" } })
+    local scroll = #lines > api.nvim_win_get_height(screen.main) and "j k scroll   " or ""
+    screen:footer({ note or "", { scroll .. (r.placement and "Space first round" or "Space another round") .. "   " .. keys_line() .. "   p progress   q quit", "MotionsDim" } })
   end
   footer()
-  map(buf, "k", function() footer(toggle_keys()) end)
+  map(buf, "m", function() footer(toggle_keys()) end)
   map(buf, { "<Space>", "<CR>" }, function() start_round(false) end)
+  map(buf, "p", function() show_progress(show_summary) end)
+  map(buf, "q", quit)
+end
+
+-- back: shows the screen this was opened from.
+function show_progress(back)
+  G.state = "progress"
+  screen:header({ { "Vex Motions   your progress", "MotionsDim" }, "", { "Skills, and habits in real work", "MotionsTitle" } })
+  local buf = screen:page(require("motions.progress").lines({ progress = progress, day = G.day, blocked = blocked, label = label,
+    activity = store.load("activity.json", { days = {} }, "days") }))
+  screen:footer({ "", { "j k scroll   p back   q quit", "MotionsDim" } })
+  map(buf, { "p", "<BS>" }, back)
   map(buf, "q", quit)
 end
 
@@ -231,11 +246,11 @@ function start_round(placement)
     if #vim.tbl_filter(usable, challenges.for_skill(s.id)) == 0 then skip[s.id] = true end
   end
   G.round = rounds.new({ progress = progress, day = G.day, rand = math.random, habits = habits, blocked = skip,
-    placement = placement, usable = usable })
+    placement = placement, usable = usable, size = G.round_size })
   show_challenge()
 end
 
-local function welcome()
+function welcome()
   G.state = "welcome"
   screen:header({ { "Vex Motions", "MotionsDim" }, "", { "Learn Vim motions a few minutes a day", "MotionsTitle" } })
   local lines = {
@@ -247,11 +262,12 @@ local function welcome()
   if damaged then vim.list_extend(lines, { "", "Your saved progress couldn't be read. It was kept as:", damaged }) end
   local buf = screen:page(lines)
   local function footer(note)
-    screen:footer({ note or "", { "Space start   s skip, I'm new to Vim   " .. keys_line() .. "   q quit", "MotionsDim" } })
+    screen:footer({ note or "", { "Space start   s skip, I'm new to Vim   " .. keys_line() .. "   p progress   q quit", "MotionsDim" } })
   end
   footer()
-  map(buf, "k", function() footer(toggle_keys()) end)
+  map(buf, "m", function() footer(toggle_keys()) end)
   map(buf, { "<Space>", "<CR>" }, function() start_round(true) end)
+  map(buf, "p", function() show_progress(welcome) end)
   map(buf, "s", function() progress.placed = true; start_round(false) end)
   map(buf, "q", quit)
 end
@@ -264,8 +280,8 @@ vim.on_key(function(_, typed)
   if not typed or typed == "" then return dropping and "" or nil end
   dropping = false
   local key, mode = vim.fn.keytrans(typed), api.nvim_get_mode().mode
+  if (key == "<Tab>" or key == "<BS>") and mode:find("^[nvV\22]") then return end
   if mode == "n" then
-    if key == "<Tab>" or key == "<BS>" then return end
     if slow[key] and G.round:current().skill ~= "hjkl" then
       G.run = G.run_key == key and G.run + 1 or 1
       G.run_key = key
@@ -282,7 +298,7 @@ vim.on_key(function(_, typed)
   G.typed[#G.typed + 1] = { key = key, mode = mode }
 end, api.nvim_create_namespace("vex_motions_play"))
 
-api.nvim_create_autocmd({ "CursorMoved", "TextChanged", "InsertLeave", "ModeChanged" }, {
+api.nvim_create_autocmd({ "CursorMoved", "TextChanged", "InsertLeave", "ModeChanged", "RecordingLeave" }, {
   callback = function()
     vim.schedule(function()
       if G.state == "challenge" and api.nvim_win_is_valid(screen.main) and api.nvim_win_get_buf(screen.main) == G.buf
@@ -290,6 +306,11 @@ api.nvim_create_autocmd({ "CursorMoved", "TextChanged", "InsertLeave", "ModeChan
     end)
   end,
 })
+-- A remapped key can still start a recording. Goals don't count during one, so only allow it where it's taught.
+api.nvim_create_autocmd("RecordingEnter", { callback = function()
+  if G.state == "challenge" and G.round:current().challenge.record then return end
+  vim.schedule(function() if vim.fn.reg_recording() ~= "" then vim.cmd("normal! q") end end)
+end })
 -- Before Neovim 0.13, startup moves to the top window after this file runs, without firing WinEnter.
 api.nvim_create_autocmd("VimEnter", { once = true, callback = function() api.nvim_set_current_win(screen.main) end })
 api.nvim_create_autocmd("WinEnter", { callback = function()
