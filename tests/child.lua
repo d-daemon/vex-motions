@@ -1,6 +1,7 @@
--- Starts a second, real Neovim to type into.
-return function(T, args, env)
-  local cmd = vim.list_extend({ vim.v.progpath, "--embed", "--headless", "-n", "-i", "NONE" }, args)
+-- Starts a second, real Neovim to type into: the one running the tests, unless bin names another.
+return function(T, args, env, bin)
+  -- Another version must find its own runtime files, not inherit ours.
+  local cmd = vim.list_extend({ "env", "-u", "VIMRUNTIME", bin or vim.v.progpath, "--embed", "--headless", "-n", "-i", "NONE" }, args)
   local id = vim.fn.jobstart(cmd, { rpc = true, env = env })
   local C = { id = id, pid = vim.fn.jobpid(id) }
   function C.lua(code, ...) return vim.rpcrequest(id, "nvim_exec_lua", code, { ... }) end

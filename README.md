@@ -13,7 +13,7 @@ Already use Vim? The first launch finds your level, so you skip what you know.
 
 ## Install
 
-You need [Rex](https://www.superlogical.com/rex) 1.0.1 or newer and [Neovim](https://neovim.io/) 0.13 or newer.
+You need [Rex](https://www.superlogical.com/rex) 1.0.1 or newer and [Neovim](https://neovim.io/) 0.11 or newer.
 
 With [rexpkg](https://github.com/bedirhangull/rexpkg):
 

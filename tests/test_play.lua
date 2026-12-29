@@ -26,6 +26,10 @@ end
 T.test("placement, then a round, saves progress and quits", function()
   local c = start()
   T.eq(state(c), "welcome")
+  T.eq(c.lua([[local wins, heights = vim.api.nvim_tabpage_list_wins(0), {}
+    for i, w in ipairs(wins) do heights[i] = vim.api.nvim_win_get_height(w) end
+    return { focus = vim.fn.winnr(), top = heights[1], bottom = heights[3], count = #wins }]]),
+    { focus = 2, top = 4, bottom = 6, count = 3 }, "starts in the middle strip, with the header and footer at full height")
   c.type("<Space>")
   T.wait("placement", function() return state(c) == "challenge" end)
   local n = 0
@@ -118,8 +122,9 @@ T.test("quitting in a real terminal never stops at a prompt", function()
   for _, keys in ipairs({ "q", " :q\r", ":q\r", "sl:q\r", " dt, :q\r" }) do
     vim.fn.delete(store.dir(), "rf")
     local out = {}
+    -- NVIM_TEST: this terminal doesn't answer Neovim's startup query, and 0.12 would stop to say so.
     local id = vim.fn.jobstart({ vim.v.progpath, "--clean", "-n", "-i", "NONE", "-u", "nvim/play.lua" }, {
-      pty = true, width = 90, height = 34, env = { TERM = "xterm-256color", MOTIONS_STATE = store.dir(), MOTIONS_SEED = "7" },
+      pty = true, width = 90, height = 34, env = { TERM = "xterm-256color", MOTIONS_STATE = store.dir(), MOTIONS_SEED = "7", NVIM_TEST = "1" },
       on_stdout = function(_, d) vim.list_extend(out, d) end })
     T.wait("first screen", function() return table.concat(out):find("q quit", 1, true) end)
     vim.fn.chansend(id, keys)

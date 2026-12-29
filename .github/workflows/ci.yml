@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, ubuntu-latest]
-        # The oldest supported version, and the current one.
-        nvim: [v0.13.0, stable]
+        # The oldest supported version, each release line since, and the current one.
+        nvim: [v0.11.0, v0.12.0, v0.13.0, stable]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

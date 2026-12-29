@@ -1,6 +1,6 @@
 -- The game. Run by init.lua as: nvim --clean -n -i NONE -u play.lua
-if vim.fn.has("nvim-0.13") == 0 then
-  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.13 or newer.", "Type :q to close this." })
+if vim.fn.has("nvim-0.11") == 0 then
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.11 or newer.", "Type :q to close this." })
   return
 end
 local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
@@ -285,6 +285,8 @@ api.nvim_create_autocmd({ "CursorMoved", "TextChanged", "InsertLeave", "ModeChan
     end)
   end,
 })
+-- Before Neovim 0.13, startup moves to the top window after this file runs, without firing WinEnter.
+api.nvim_create_autocmd("VimEnter", { once = true, callback = function() api.nvim_set_current_win(screen.main) end })
 api.nvim_create_autocmd("WinEnter", { callback = function()
   vim.schedule(function() if api.nvim_win_is_valid(screen.main) then api.nvim_set_current_win(screen.main) end end)
 end })

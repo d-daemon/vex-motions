@@ -27,7 +27,8 @@ local file = vim.fn.tempname()
 local lines = {}
 for i = 1, 40 do lines[i] = "line " .. i .. " zebra (inside) end" end
 vim.fn.writefile(lines, file)
-local function editor() return child(T, { "--clean", file }) end
+-- EDITOR_BIN runs the editor in another Neovim version than the coach.
+local function editor() return child(T, { "--clean", file }, nil, vim.env.EDITOR_BIN) end
 local function coach(ed)
   local c = child(T, { "--clean", "-u", "nvim/coach.lua" },
     { MOTIONS_PID = tostring(ed.pid), MOTIONS_STATE = store.dir(), MOTIONS_QUIET_MS = "80" })

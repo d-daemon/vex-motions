@@ -1,6 +1,6 @@
 -- The coach panel. Run by the Rex plugin beside your Neovim: MOTIONS_PID is the program in that pane.
-if vim.fn.has("nvim-0.13") == 0 then
-  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.13 or newer.", "Type :q to close this." })
+if vim.fn.has("nvim-0.11") == 0 then
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.11 or newer.", "Type :q to close this." })
   return
 end
 local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
@@ -109,9 +109,20 @@ key("p", function()
   draw()
 end)
 vim.api.nvim_create_autocmd("VimLeavePre", { callback = function() if C.chan then remove() end end })
-vim.api.nvim_create_autocmd("ChanClose", { callback = function()
-  if C.chan and vim.v.event.info.id == C.chan then C.chan = nil; vim.schedule(function() vim.cmd("qall!") end) end
-end })
+
+-- Close along with the editor.
+local function closed() C.chan = nil; vim.schedule(function() vim.cmd("qall!") end) end
+local poll
+if vim.fn.exists("##ChanClose") == 1 then
+  vim.api.nvim_create_autocmd("ChanClose", { callback = function()
+    if C.chan and vim.v.event.info.id == C.chan then closed() end
+  end })
+else -- before Neovim 0.13, nothing announces a closed connection, so look for it
+  poll = vim.uv.new_timer()
+  poll:start(500, 500, vim.schedule_wrap(function()
+    if C.chan and vim.tbl_isempty(vim.api.nvim_get_chan_info(C.chan)) then closed() end
+  end))
+end
 
 draw()
 vim.schedule(function()
@@ -122,7 +133,7 @@ vim.schedule(function()
     paths = { paths[vim.fn.inputlist(menu)] }
   end
   if not (paths[1] and attach(paths[1])) then
-    C.status = "Couldn't connect to that Neovim. It needs version 0.13 or newer, on this machine, started without --listen."
+    C.status = "Couldn't connect to that Neovim. It needs version 0.11 or newer, on this machine, started without --listen."
   end
   draw()
 end)
