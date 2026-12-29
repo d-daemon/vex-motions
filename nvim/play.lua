@@ -109,7 +109,7 @@ local function challenge_footer(note)
     lines[#lines + 1] = "hint:     " .. s.say
   end
   if note then lines[#lines + 1] = note end
-  local tab = G.round.placement and "Tab don't know, skip" or e.teach and "" or G.help == 0 and "Tab hint" or G.help == 1 and "Tab show me" or ""
+  local tab = G.round.placement and not G.outcome and "Tab don't know, skip" or e.teach and "" or G.help == 0 and "Tab hint" or G.help == 1 and "Tab show me" or ""
   lines[#lines + 1] = { "Backspace restart   " .. tab .. (tab ~= "" and "   " or "") .. ":q quit", "MotionsDim" }
   screen:footer(lines)
 end
@@ -120,7 +120,7 @@ local function load_text()
   G.buf, G.keys, G.typed, G.run, G.run_key = buf, {}, {}, 0, nil
   map(buf, "<BS>", function() G.restarts = G.restarts + 1; load_text_again() end)
   map(buf, "<Tab>", function()
-    if G.round.placement then return G.finish("miss") end
+    if G.round.placement and not G.outcome then return G.finish("miss") end
     if e.teach or G.help == 2 then return end
     G.help = G.help + 1
     load_text_again()
@@ -129,14 +129,17 @@ local function load_text()
 end
 function load_text_again() load_text(); challenge_footer() end
 
-function show_challenge()
+local function open_challenge()
   local r = G.round
   local e = r:current()
   G.help, G.restarts, G.state = 0, 0, "challenge"
-  local tag = r.placement and "finding your level" or e.teach and "new: " .. label(skills.by_id[e.skill]) or e.again and "once more" or ""
+  local tag = G.outcome and "practice: your first result is kept" or r.placement and "finding your level" or e.teach and "new: " .. label(skills.by_id[e.skill]) or e.again and "once more" or ""
   screen:header({ { ("Vex Motions   %d/%d   %s"):format(r.index, #r.queue, tag), "MotionsDim" }, "", { e.challenge.prompt, "MotionsTitle" } })
   load_text_again()
 end
+-- G.outcome is how the first solve went, and the only one recorded. While it's set, any more tries at
+-- the same challenge are practice.
+function show_challenge() G.outcome = nil; open_challenge() end
 
 -- Save the result, then show the next screen.
 function G.finish(outcome)
@@ -154,11 +157,12 @@ local function solved()
   local outcome = G.help == 2 and "miss" or G.help == 1 and "hint"
     or not credit.used(e.skill, G.typed, my_keys()) and "other"
     or (#G.keys > par + schedule.SLACK or G.restarts > 0) and "long" or "clean"
+  G.outcome = G.outcome or outcome
   show_feedback(e, par, outcome)
 end
 
 function show_feedback(e, par, outcome)
-  G.state, G.outcome = "feedback", outcome
+  G.state = "feedback"
   local s, mine = skills.by_id[e.skill], ui.pretty(table.concat(G.keys))
   local function redraw()
     local lines = {}
@@ -169,13 +173,14 @@ function show_feedback(e, par, outcome)
       lines[2] = ("   try   %s     %d key%s"):format(ui.pretty(answer(e.challenge)), par, par == 1 and "" or "s")
     end
     lines[#lines + 1] = "   " .. label(s) .. ":  " .. s.say
-    lines[#lines + 1] = { "Space next   " .. speech_line() .. "   q quit", "MotionsDim" }
+    lines[#lines + 1] = { "Space next   Backspace again   " .. speech_line() .. "   q quit", "MotionsDim" }
     screen:footer(lines)
   end
   redraw()
   vim.bo[G.buf].modifiable = false
-  map(G.buf, { "<Space>", "<CR>" }, function() G.finish(outcome) end)
-  map(G.buf, { "<BS>", "<Tab>" }, function() end)
+  map(G.buf, { "<Space>", "<CR>" }, function() G.finish(G.outcome) end)
+  map(G.buf, "<BS>", open_challenge)
+  map(G.buf, "<Tab>", function() end)
   map(G.buf, "v", toggle_voice(redraw))
   map(G.buf, "q", quit)
   speak(s.say)

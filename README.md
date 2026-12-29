@@ -88,6 +88,8 @@ Tested in Rex for Mac with a local server. The game and coach run on the machine
 
 There are no lives, timers or streaks. Any keys that reach the goal are right, but a skill only counts as "from memory" if you used its own keys. Otherwise you see them, and it comes back tomorrow.
 
+Backspace restarts the current question at any point, even after you solve it, so you can repeat it for muscle memory. Only your first result counts.
+
 ## Your own keybinds
 
 Remapped `H` to `^`, use `jk` for Esc, or type on Colemak? Open the game from a pane running your Neovim, then press `k` on the welcome or end screen to turn on **my keys**. Prompts, answers and key counts then use your mappings, and the game remembers them. It's off until you turn it on.
