@@ -26,6 +26,10 @@ end
 T.test("placement, then a round, saves progress and quits", function()
   local c = start()
   T.eq(state(c), "welcome")
+  T.eq(c.lua([[local wins, heights = vim.api.nvim_tabpage_list_wins(0), {}
+    for i, w in ipairs(wins) do heights[i] = vim.api.nvim_win_get_height(w) end
+    return { focus = vim.fn.winnr(), top = heights[1], bottom = heights[3], count = #wins }]]),
+    { focus = 2, top = 4, bottom = 6, count = 3 }, "starts in the middle strip, with the header and footer at full height")
   c.type("<Space>")
   T.wait("placement", function() return state(c) == "challenge" end)
   local n = 0
@@ -106,6 +110,69 @@ T.test("another route is accepted, but isn't credited as from memory", function(
   c.stop()
 end)
 
+T.test("Backspace after a solve practices the same question, and only the first result counts", function()
+  local all = {}
+  for _, s in ipairs(require("motions.skills").list) do all[s.id] = { box = 2, due = 100, seen = 1 } end
+  local function open(progress)
+    store.save("progress.json", progress)
+    local c = start()
+    if state(c) == "welcome" then
+      c.type("<Space>")
+      T.wait("placement", function() return state(c) == "challenge" end)
+    end
+    c.lua([[local r = Motions.round; r.queue[1] = { skill = "count", challenge = { skill = "count", prompt = "p", solution = "6j",
+      lines = { "a", "b", "c", "d", "e", "f", "g", "h" }, cursor = { 1, 0 }, target = { 7, 0 } } }]])
+    c.type("<BS>")
+    T.wait("restart", function() return c.lua("return #vim.api.nvim_buf_get_lines(Motions.buf, 0, -1, false)") == 8 end)
+    c.lua("Motions.restarts = 0")
+    return c
+  end
+  local function answer(c, keys) c.type(keys); T.wait("solved", function() return state(c) == "feedback" end) end
+  local function again(c)
+    T.ok(screen_text(c):find("Backspace again", 1, true), screen_text(c))
+    c.type("<BS>")
+    T.wait("practice", function() return state(c) == "challenge" end)
+    T.ok(screen_text(c):find("practice", 1, true), screen_text(c))
+    T.eq(info(c).i, 1, "still the same question")
+    T.eq(c.lua("return vim.api.nvim_win_get_cursor(0)[1]"), 1)
+  end
+  local function next_one(c)
+    c.type("<Space>")
+    T.wait("next", function() return state(c) == "challenge" and info(c).i == 2 end)
+    T.ok(not screen_text(c):find("practice", 1, true), "the next question isn't practice")
+  end
+
+  -- Clean first, then a messy practice with the answer showing: still clean.
+  local c = open({ skills = all, placed = true })
+  answer(c, "6j"); again(c)
+  T.eq(store.load("progress.json").skills.count.box, 2, "nothing is recorded until you move on")
+  c.type("<Tab><Tab>")
+  T.wait("answer shown", function() return screen_text(c):find("6 j", 1, true) end)
+  c.type("j<BS>"); answer(c, "6j"); again(c); answer(c, "6j")
+  T.eq(c.lua("return Motions.outcome"), "clean")
+  next_one(c)
+  T.eq(store.load("progress.json").skills.count.box, 3, "practice moves the box once, for the first solve")
+  c.stop()
+
+  -- Needed the answer first, then a perfect practice: still a miss.
+  c = open({ skills = all, placed = true })
+  c.type("<Tab><Tab>"); answer(c, "6j"); again(c)
+  T.ok(not screen_text(c):find("6 j", 1, true), "practice starts without the answer")
+  answer(c, "6j"); next_one(c)
+  T.eq(store.load("progress.json").skills.count.box, 1)
+  c.stop()
+
+  -- In placement, Tab normally skips and counts as a miss. In practice it only helps.
+  c = open({ skills = {} })
+  answer(c, "6j"); again(c)
+  c.type("<Tab>")
+  T.wait("hint", function() return screen_text(c):find("a number repeats", 1, true) end)
+  T.eq({ state(c), info(c).i }, { "challenge", 1 })
+  answer(c, "6j")
+  T.eq(c.lua("return Motions.outcome"), "clean")
+  next_one(c); c.stop()
+end)
+
 T.test(":q quits cleanly even with a goal check still queued", function()
   for _, keys in ipairs({ "l:q<CR>", "dt, q:q<CR>", "x:q<CR>", "ihello<Esc>:q<CR>" }) do
     local c = start()
@@ -118,8 +185,9 @@ T.test("quitting in a real terminal never stops at a prompt", function()
   for _, keys in ipairs({ "q", " :q\r", ":q\r", "sl:q\r", " dt, :q\r" }) do
     vim.fn.delete(store.dir(), "rf")
     local out = {}
+    -- NVIM_TEST: this terminal doesn't answer Neovim's startup query, and 0.12 would stop to say so.
     local id = vim.fn.jobstart({ vim.v.progpath, "--clean", "-n", "-i", "NONE", "-u", "nvim/play.lua" }, {
-      pty = true, width = 90, height = 34, env = { TERM = "xterm-256color", MOTIONS_STATE = store.dir(), MOTIONS_SEED = "7" },
+      pty = true, width = 90, height = 34, env = { TERM = "xterm-256color", MOTIONS_STATE = store.dir(), MOTIONS_SEED = "7", NVIM_TEST = "1" },
       on_stdout = function(_, d) vim.list_extend(out, d) end })
     T.wait("first screen", function() return table.concat(out):find("q quit", 1, true) end)
     vim.fn.chansend(id, keys)

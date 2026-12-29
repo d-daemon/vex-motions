@@ -53,7 +53,11 @@ vim.on_key(function(_, typed)
   if block then dropping = true; return "" end
 end, ns)
 
-vim.api.nvim_create_autocmd("ChanClose", { pattern = "*", callback = function()
-  if vim.v.event.info and vim.v.event.info.id == channel then detach(); return true end
-end })
+-- Before Neovim 0.13 there is no ChanClose. There, the next watched key fails to send, which detaches
+-- above and lets that key through.
+if vim.fn.exists("##ChanClose") == 1 then
+  vim.api.nvim_create_autocmd("ChanClose", { pattern = "*", callback = function()
+    if vim.v.event.info and vim.v.event.info.id == channel then detach(); return true end
+  end })
+end
 return vim.fn.getpid()

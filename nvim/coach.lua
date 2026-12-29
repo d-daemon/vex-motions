@@ -1,6 +1,6 @@
 -- The coach panel. Run by the Rex plugin beside your Neovim: MOTIONS_PID is the program in that pane.
-if vim.fn.has("nvim-0.13") == 0 then
-  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.13 or newer.", "Type :q to close this." })
+if vim.fn.has("nvim-0.11") == 0 then
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.11 or newer.", "Type :q to close this." })
   return
 end
 local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
@@ -18,11 +18,19 @@ vim.api.nvim_set_current_buf(buf)
 vim.wo.wrap, vim.wo.linebreak = true, true
 local ns = vim.api.nvim_create_namespace("vex_motions_coach")
 
+local FULL = 14 -- rows the full layout needs; a shorter pane gets the strip
 local function draw()
-  local lines, marks = { "", " Vex Motions coach", "" }, { [2] = "MotionsTitle" }
+  local strip = vim.o.lines < FULL
+  local lines, marks = {}, {}
   local function add(text, hl) lines[#lines + 1] = " " .. text; if hl then marks[#lines] = hl end end
+  if not strip then add("") end
+  add("Vex Motions coach", "MotionsTitle")
+  if not strip then add("") end
   if C.status then add(C.status)
   elseif C.paused then add("Paused")
+  elseif C.shown and strip then
+    add(("You pressed  %s   →   try  %s"):format(keymaps.label(C.shown.did, C.maps), keymaps.label(C.shown.try, C.maps)), "MotionsGood")
+    add(C.shown.why .. ". Added to your next round.")
   elseif C.shown then
     add("You pressed  " .. keymaps.label(C.shown.did, C.maps))
     add("Try          " .. keymaps.label(C.shown.try, C.maps), "MotionsGood")
@@ -31,11 +39,14 @@ local function draw()
     add("")
     add("Added to your next round.", "MotionsDim")
   else add("Watching. Edit as usual.") end
-  if C.remapped then add(""); add("Not watching keys a plugin or mapping changed: " .. C.remapped, "MotionsDim") end
+  if C.remapped then if not strip then add("") end; add("Not watching keys a plugin or mapping changed: " .. C.remapped, "MotionsDim") end
   add("")
-  add("s  strict " .. (C.strict and "on: 4th repeat is blocked" or "off"), "MotionsDim")
-  add("p  " .. (C.paused and "resume" or "pause"), "MotionsDim")
-  add("q  close", "MotionsDim")
+  local strict, pause = "strict " .. (C.strict and "on: 4th repeat is blocked" or "off"), C.paused and "resume" or "pause"
+  if strip then add(("s %s   p %s   q close"):format(strict, pause), "MotionsDim") else
+    add("s  " .. strict, "MotionsDim")
+    add("p  " .. pause, "MotionsDim")
+    add("q  close", "MotionsDim")
+  end
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = false
@@ -98,6 +109,39 @@ function MotionsEvent(ev)
   end))
 end
 
+-- Remember the size you drag this pane to, as its share of the split it opened in. Rex knows the exact
+-- share. The size in rows would mislead: it changes while the pane opens, and when it's zoomed.
+local AXIS = { below = "vertical", right = "horizontal" }
+local position, kept = vim.env.MOTIONS_POSITION, tonumber(vim.env.MOTIONS_SHARE)
+local settle = vim.uv.new_timer()
+local function my_split(node) -- the split this pane is the second half of, or nil
+  local s = type(node) == "table" and node.split
+  if not s then return nil end
+  if s.after.block_id == vim.env.REX_BLOCK then return s end
+  return my_split(s.before) or my_split(s.after)
+end
+local function keep_share(out)
+  local ok, view = pcall(vim.json.decode, out.stdout or "", { luanil = { object = true } })
+  if out.code ~= 0 or not ok then return end
+  for _, w in ipairs(view.windows or {}) do
+    for _, layer in ipairs(w.layers or {}) do
+      local s = my_split(layer.layout)
+      if s and s.direction == AXIS[position] then
+        local share = math.max(0.1, math.min(0.9, 1 - s.ratio))
+        if math.abs(share - kept) > 0.002 then kept = share; store.save("coach_" .. position .. ".json", share) end
+      end
+    end
+  end
+end
+local function measure()
+  if not (kept and AXIS[position] and vim.env.REX_BLOCK) then return end
+  settle:start(200, 0, vim.schedule_wrap(function()
+    pcall(vim.system, { "rex", "api", "call", "-s", vim.env.REX_BLOCK, "session.view" }, { text = true, timeout = 5000 },
+      vim.schedule_wrap(keep_share))
+  end))
+end
+vim.api.nvim_create_autocmd("VimResized", { callback = function() draw(); measure() end })
+
 local function key(lhs, fn) vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true, silent = true }) end
 key("q", function() vim.cmd("qall!") end)
 key("s", function() if C.chan then C.strict = not C.strict; if not C.paused then pcall(inject) end; draw() end end)
@@ -109,20 +153,33 @@ key("p", function()
   draw()
 end)
 vim.api.nvim_create_autocmd("VimLeavePre", { callback = function() if C.chan then remove() end end })
-vim.api.nvim_create_autocmd("ChanClose", { callback = function()
-  if C.chan and vim.v.event.info.id == C.chan then C.chan = nil; vim.schedule(function() vim.cmd("qall!") end) end
-end })
+
+-- Close along with the editor.
+local function closed() C.chan = nil; vim.schedule(function() vim.cmd("qall!") end) end
+local poll
+if vim.fn.exists("##ChanClose") == 1 then
+  vim.api.nvim_create_autocmd("ChanClose", { callback = function()
+    if C.chan and vim.v.event.info.id == C.chan then closed() end
+  end })
+else -- before Neovim 0.13, nothing announces a closed connection, so look for it
+  poll = vim.uv.new_timer()
+  poll:start(500, 500, vim.schedule_wrap(function()
+    if C.chan and vim.tbl_isempty(vim.api.nvim_get_chan_info(C.chan)) then closed() end
+  end))
+end
 
 draw()
-vim.schedule(function()
+local function look(tries)
   local paths = editor.sockets(vim.env.MOTIONS_PID or "")
+  if #paths == 0 and tries > 1 then return vim.defer_fn(function() look(tries - 1) end, 250) end -- it may still be starting
   if #paths > 1 then
     local menu = { "Which Neovim should I watch?" }
     for i, p in ipairs(paths) do menu[#menu + 1] = i .. ". process " .. p:match("nvim%.(%d+)%.0$") end
     paths = { paths[vim.fn.inputlist(menu)] }
   end
   if not (paths[1] and attach(paths[1])) then
-    C.status = "Couldn't connect to that Neovim. It needs version 0.13 or newer, on this machine, started without --listen."
+    C.status = "Couldn't connect to that Neovim. It needs version 0.11 or newer, on this machine, started without --listen."
   end
   draw()
-end)
+end
+vim.schedule(function() look(12) end)

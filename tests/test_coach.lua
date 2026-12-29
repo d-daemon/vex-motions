@@ -27,7 +27,8 @@ local file = vim.fn.tempname()
 local lines = {}
 for i = 1, 40 do lines[i] = "line " .. i .. " zebra (inside) end" end
 vim.fn.writefile(lines, file)
-local function editor() return child(T, { "--clean", file }) end
+-- EDITOR_BIN runs the editor in another Neovim version than the coach.
+local function editor() return child(T, { "--clean", file }, nil, vim.env.EDITOR_BIN) end
 local function coach(ed)
   local c = child(T, { "--clean", "-u", "nvim/coach.lua" },
     { MOTIONS_PID = tostring(ed.pid), MOTIONS_STATE = store.dir(), MOTIONS_QUIET_MS = "80" })
@@ -46,6 +47,18 @@ T.test("notices a run, suggests once you pause, and saves only the skill and a c
   T.eq(vim.tbl_keys(saved.skills), { "count" })
   T.eq(vim.tbl_keys(saved), { "skills" })
   c.stop(); ed.stop()
+end)
+
+T.test("ignores the socket a killed Neovim left behind, even if its process id was reused", function()
+  local dead, ed = editor(), editor()
+  local stale, live = dead.lua("return vim.v.servername"), ed.lua("return vim.v.servername")
+  vim.uv.kill(dead.pid, "sigkill")
+  T.wait("killed", function() return vim.fn.jobwait({ dead.id }, 0)[1] ~= -1 end)
+  local reused = vim.fs.dirname(stale) .. "/nvim." .. ed.pid .. ".0"
+  T.ok(vim.uv.fs_rename(stale, reused))
+  T.eq(require("motions.editor").sockets(tostring(ed.pid)), { live })
+  vim.fn.delete(reused)
+  ed.stop()
 end)
 
 T.test("private text never leaves the editor", function()
