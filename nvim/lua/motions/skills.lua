@@ -32,6 +32,13 @@ M.list = {
   { id = "visual_char", keys = "v + motion", say = "select, then act on the selection", needs = { "delete" } },
   { id = "visual_line", keys = "V", say = "select whole lines, then act on them", needs = { "lines" } },
   { id = "visual_block", keys = "Ctrl-v", say = "select a block, then act on every line of it", needs = { "visual_char" }, chords = { "ctrl+v" } },
+  { id = "undo", keys = "u", say = "undo the last change", needs = { "delete" } },
+  { id = "redo", keys = "Ctrl-r", say = "redo what you just undid", needs = { "undo" }, chords = { "ctrl+r" } },
+  { id = "replace", keys = "r", say = "replace one character", needs = { "hjkl" } },
+  { id = "join", keys = "J", say = "join the next line to this one", needs = { "lines" } },
+  { id = "case", keys = "~", say = "switch between small and capital letters", needs = { "hjkl" } },
+  { id = "indent", keys = ">> <<", say = "shift the line right or left", needs = { "lines" } },
+  { id = "indent_motion", keys = "> + motion", say = "shift, then say how far", needs = { "indent", "count" } },
 }
 
 M.by_id = {}

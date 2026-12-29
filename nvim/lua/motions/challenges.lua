@@ -199,6 +199,35 @@ add("visual_block", "Delete the “- ” from all three lines", "▮- one\n- two
 add("visual_block", "Change the column of 0 to 1", "a▮0b\nc0d\ne0f", "<C-v>jjr1", "a1b\nc1d\ne1f")
 add("visual_block", "Add ; to the end of all three lines", "▮a = 1\nlong = 22\nb = 3", "<C-v>jj$A;<Esc>", "a = 1;\nlong = 22;\nb = 3;")
 
+add("undo", "The line “beta” was deleted by mistake. Bring it back", "alpha\n▮beta\ngamma", "u", "alpha\nbeta\ngamma", { prepare = { "jdd" } })
+add("undo", "The first word was deleted by mistake. Bring it back", "▮return total", "u", "return total", { prepare = { "dw" } })
+add("undo", "The last two changes were mistakes. Take both back", "▮one two three four", "uu", "one two three four", { prepare = { "wdw", "D" } })
+add("undo", "The last change broke this line. Take it back", "▮price = 10", "u", "price = 10", { prepare = { "A00 --<Esc>" } })
+
+add("redo", "Deleting “old” was right, but you undid it. Delete it again", "keep\n▮old\nkeep too", "<C-r>", "keep\nkeep too", { prepare = { "jdd", "u" } })
+add("redo", "You undid the ; at the end. Put it back", "▮let x = 10", "<C-r>", "let x = 10;", { prepare = { "A;<Esc>", "u" } })
+add("redo", "You undid two deletes. Do both again", "▮one\ntwo\nthree", "<C-r><C-r>", "three", { prepare = { "dd", "dd", "uu" } })
+
+add("replace", "Fix the typo: it should say “cat”", "the c▮ot sleeps", "ra", "the cat sleeps")
+add("replace", "Change the 5 to 8", "port = 40▮50", "r8", "port = 4080")
+add("replace", "Cover the three digits with -", "code ▮123 ok", "3r-", "code --- ok")
+
+add("join", "Join these two lines", "o▮ne\ntwo\nthree", "J", "one two\nthree")
+add("join", "Put the whole condition on one line", "if ready▮ and\n    willing then", "J", "if ready and willing then")
+add("join", "Join all three lines", "red▮,\ngreen,\nblue", "3J", "red, green, blue")
+
+add("case", "Start the sentence with a capital", "▮hello there", "~", "Hello there")
+add("case", "Make the V small", "local ▮Value = 1", "~", "local value = 1")
+add("case", "Switch “sql” to capitals", "my ▮sql query", "3~", "my SQL query")
+
+add("indent", "Indent this line", "if ready then\n▮go()\nend", ">>", "if ready then\n  go()\nend")
+add("indent", "Move this line back to the left", "start()\n  ▮stop()", "<lt><lt>", "start()\nstop()")
+add("indent", "Indent this line twice", "list:\n▮- item\nend", ">>.", "list:\n    - item\nend")
+
+add("indent_motion", "Indent this line and the next", "if ready then\n▮load()\ngo()\nend", ">j", "if ready then\n  load()\n  go()\nend")
+add("indent_motion", "Move these three lines back to the left", "  ▮one\n  two\n  three\nfour", "<lt>2j", "one\ntwo\nthree\nfour")
+add("indent_motion", "Indent everything up to the blank line", "▮a\nb\nc\nd\n\ne", ">}", "  a\n  b\n  c\n  d\n\ne")
+
 function M.for_skill(id)
   return vim.tbl_filter(function(c) return c.skill == id end, M.all)
 end

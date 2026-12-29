@@ -119,6 +119,13 @@ M.RULES = {
   visual_char = selected("v"),
   visual_line = selected("V"),
   visual_block = selected("\22"),
+  undo = edit("u"),
+  redo = move("<C-R>"),
+  replace = edit("r"),
+  join = edit("J"),
+  case = edit("~"),
+  indent = operate("> <lt>", set("line")),
+  indent_motion = function(c) return (c.op == ">" or c.op == "<lt>") and (MOTION[c.key] or c.key == "i" or c.key == "a") end,
 }
 
 -- maps: your own mappings, if they're in use.
