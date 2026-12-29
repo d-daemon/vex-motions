@@ -17,6 +17,10 @@ local SLOW = { h = true, j = true, k = true, l = true, ["<Up>"] = true, ["<Down>
 
 math.randomseed(tonumber(vim.env.MOTIONS_SEED) or vim.uv.hrtime() % 2147483647)
 local G = { state = "start", day = tonumber(vim.env.MOTIONS_DAY) or schedule.today() }
+do -- the plugin checks this too, but the game must never fail to start over it
+  local n = tonumber(vim.env.MOTIONS_ROUND_SIZE)
+  G.round_size = n and n % 1 == 0 and n >= 5 and n <= 30 and n or rounds.SIZE
+end
 _G.Motions = G -- the tests look in here
 
 local progress, damaged = store.load("progress.json", { skills = {} })
@@ -231,7 +235,7 @@ function start_round(placement)
     if #vim.tbl_filter(usable, challenges.for_skill(s.id)) == 0 then skip[s.id] = true end
   end
   G.round = rounds.new({ progress = progress, day = G.day, rand = math.random, habits = habits, blocked = skip,
-    placement = placement, usable = usable })
+    placement = placement, usable = usable, size = G.round_size })
   show_challenge()
 end
 

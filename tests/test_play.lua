@@ -173,6 +173,15 @@ T.test("Backspace after a solve practices the same question, and only the first 
   next_one(c); c.stop()
 end)
 
+T.test("a round is as long as the options say, and 10 if that makes no sense", function()
+  store.save("progress.json", { skills = {}, placed = true })
+  for given, want in pairs({ ["5"] = 5, ["30"] = 30, ["3"] = 10, ["x"] = 10, ["7.5"] = 10 }) do
+    local c = start({ MOTIONS_ROUND_SIZE = given })
+    T.eq(info(c).n, want, "for " .. given)
+    c.stop()
+  end
+end)
+
 T.test(":q quits cleanly even with a goal check still queued", function()
   for _, keys in ipairs({ "l:q<CR>", "dt, q:q<CR>", "x:q<CR>", "ihello<Esc>:q<CR>" }) do
     local c = start()

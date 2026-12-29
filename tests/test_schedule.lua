@@ -42,8 +42,9 @@ local function check_round(p, opts, seed)
     prev = e.skill
     if e.teach then fresh[e.skill] = true end
   end
-  T.ok(#r.queue == 10, "round size " .. #r.queue)
-  T.ok(vim.tbl_count(fresh) <= 2, "too many new skills")
+  local size = opts and opts.size or 10
+  T.eq(#r.queue, size, "round size")
+  T.ok(vim.tbl_count(fresh) <= ((size >= 8 or not next(p.skills)) and 2 or 1), "too many new skills")
   return r, fresh
 end
 T.test("a complete beginner gets a full, mixed round with two new skills", function()
@@ -57,12 +58,23 @@ T.test("rounds stay mixed for someone who knows everything", function()
   for i, s in ipairs(skills.list) do p.skills[s.id] = { box = 3, due = 40 + i, seen = 1 } end
   for seed = 1, 50 do check_round(p, nil, seed) end
 end)
+T.test("rounds of any length are full and mixed", function()
+  for _, size in ipairs({ 5, 7, 10, 30 }) do
+    for known = 0, #skills.list do
+      for seed = 1, 5 do
+        local p = prog()
+        for i = 1, known do p.skills[skills.list[i].id] = { box = 2, due = 40 + i, seen = 1 } end
+        check_round(p, { size = size }, seed)
+      end
+    end
+  end
+end)
 T.test("a skill taught in a round is always asked from memory later in it", function()
-  for known = 0, #skills.list - 1 do
+  for _, size in ipairs({ 5, 10 }) do for known = 0, #skills.list - 1 do
     for seed = 1, 10 do
       local p = prog()
       for i = 1, known do p.skills[skills.list[i].id] = { box = 2, due = 40 + i, seen = 1 } end
-      local r, fresh = check_round(p, nil, seed)
+      local r, fresh = check_round(p, { size = size }, seed)
       T.ok(next(fresh), "nothing new with " .. known .. " known")
       for i, e in ipairs(r.queue) do
         if e.teach then
@@ -72,13 +84,23 @@ T.test("a skill taught in a round is always asked from memory later in it", func
         end
       end
     end
-  end
+  end end
 end)
 T.test("one perfect round a day meets every skill within a few weeks", function()
   for seed = 1, 30 do
     local p, rand = prog(), T.rand(seed)
     for day = 1, 28 do
       local r = R.new({ progress = p, day = day, rand = rand })
+      while r:current() do r:finish("clean") end
+    end
+    T.eq(vim.tbl_count(p.skills), #skills.list, "seed " .. seed)
+  end
+end)
+T.test("short rounds meet every skill too, one at a time", function()
+  for seed = 1, 10 do
+    local p, rand = prog(), T.rand(seed)
+    for day = 1, #skills.list * 2 do
+      local r = R.new({ progress = p, day = day, rand = rand, size = 5 })
       while r:current() do r:finish("clean") end
     end
     T.eq(vim.tbl_count(p.skills), #skills.list, "seed " .. seed)
@@ -103,9 +125,9 @@ T.test("blocked skills never appear", function()
   for _, e in ipairs(r.queue) do T.ok(e.skill ~= "hjkl") end
 end)
 T.test("a miss returns once, at least 3 challenges later", function()
-  for seed = 1, 60 do
-    for miss_at = 1, 10 do
-      local r = R.new({ progress = prog(), day = 50, rand = T.rand(seed) })
+  for _, size in ipairs({ 5, 10 }) do for seed = 1, 60 do
+    for miss_at = 1, size do
+      local r = R.new({ progress = prog(), day = 50, rand = T.rand(seed), size = size })
       for _ = 2, miss_at do r:finish("clean") end
       local e = r:current()
       if not e.teach then
@@ -116,7 +138,7 @@ T.test("a miss returns once, at least 3 challenges later", function()
         T.ok(again - miss_at >= 4, "only " .. (again - miss_at - 1) .. " between")
       end
     end
-  end
+  end end
 end)
 T.test("saving round-trips, and a damaged file is set aside", function()
   local p = prog({ words = { box = 2, due = 3, seen = 1 } })

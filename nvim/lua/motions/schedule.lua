@@ -62,14 +62,14 @@ M.shuffle = shuffle
 
 -- The skills for a round: { ids = {...}, new = {id = true}, spare = {...} }.
 -- A new skill takes two of the round's `size` places: shown with its answer, then asked from memory.
--- opts: habits (id -> true), blocked (id -> true), size, rand(n)
+-- opts: habits (id -> true), blocked (id -> true), size, max_new, rand(n)
 function M.pick(progress, day, opts)
   local habits, blocked = opts.habits or {}, opts.blocked or {}
   local ids, new, taken, new_count = {}, {}, {}, 0
   local function take(id, is_new)
     if taken[id] or blocked[id] or #ids + new_count + (is_new and 2 or 1) > opts.size then return end
     if is_new then
-      if new_count >= M.MAX_NEW then return end
+      if new_count >= (opts.max_new or M.MAX_NEW) then return end
       new_count = new_count + 1
       new[id] = true
     end

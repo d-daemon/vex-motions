@@ -58,6 +58,23 @@ T.test("an unknown position says what is allowed", function()
   local ok, err = pcall(open_coach, { coach_position = "top" })
   T.ok(not ok and err:find("below") and err:find("right"), err)
 end)
+T.test("round_size reaches the game, and must be a whole number from 5 to 30", function()
+  open_coach()
+  local actions = {}
+  rex.action = function(a) actions[a.name] = a end
+  rex.client = { keymap = function() return { bindings = {} } end }
+  local env
+  rex.session.new_layer = function(l) env = l.layout.options.env; return { block_ids = { "game" } } end
+  for _, case in ipairs({ { nil, "10" }, { 5, "5" }, { 30, "30" }, { 7.0, "7" } }) do
+    dofile("init.lua").setup({ state_dir = store.dir(), round_size = case[1] })
+    actions.vex_motions_play.run({ block_id = "editor" })
+    T.eq(env.MOTIONS_ROUND_SIZE, case[2])
+  end
+  for _, bad in ipairs({ 4, 31, 7.5, "10", 0 / 0, true }) do
+    local ok, err = pcall(dofile("init.lua").setup, { state_dir = store.dir(), round_size = bad })
+    T.ok(not ok and err:find("round_size") and err:find("5 to 30"), tostring(bad) .. ": " .. tostring(err))
+  end
+end)
 T.test("reopens at the saved size, separately for each position, and ignores a bad file", function()
   store.save("coach_below.json", 0.35)
   near(open_coach().ratio, 0.65)

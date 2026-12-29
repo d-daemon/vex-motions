@@ -7,6 +7,7 @@
 --   key        bind "Play Today's Round" to this key
 --   coach_key  bind "Toggle Coach" to this key
 --   coach_position  where the coach opens: "below" your editor (default) or to the "right"
+--   round_size  challenges in a round, from 5 to 30 (default 10)
 --   nvim       the Neovim to run the game in (default "nvim", found the way your shell finds it)
 --   state_dir  where progress is kept (default ~/.local/state/vex-motions)
 
@@ -93,6 +94,11 @@ local function with(opts)
   local P = {}
   local position = opts.coach_position or "below"
   if not POSITIONS[position] then error('vex-motions: coach_position must be "below" or "right"', 0) end
+  local round_size = opts.round_size or 10
+  if opts.round_size == false or type(round_size) ~= "number" or round_size % 1 ~= 0 or round_size < 5 or round_size > 30 then
+    error("vex-motions: round_size must be a whole number from 5 to 30", 0)
+  end
+  P.round_size = ("%d"):format(round_size)
   local home = os.getenv("HOME") or "~"
   local state_dir = opts.state_dir and opts.state_dir:gsub("^~", home) or nil
 
@@ -201,7 +207,8 @@ function M.setup(opts)
       local open = find_blocks(PLAY)[1]
       if open then must(rex.session.focus_block{ block_id = open }); return { block_id = open } end
       local layer = must(rex.session.new_layer{ bounds = { 0.15, 0.1, 0.7, 0.78 }, focus = true,
-        layout = P.pane(PLAY, "play.lua", { MOTIONS_HIDDEN = hidden_chords(), MOTIONS_PID = focused_nvim(ctx) }) })
+        layout = P.pane(PLAY, "play.lua", { MOTIONS_HIDDEN = hidden_chords(), MOTIONS_PID = focused_nvim(ctx),
+          MOTIONS_ROUND_SIZE = P.round_size }) })
       return { block_id = layer.block_ids[1] }
     end,
   }

@@ -26,7 +26,7 @@ local function entry(self, id, fields)
   return vim.tbl_extend("force", { skill = id, challenge = next_challenge(self, id) }, fields or {})
 end
 
--- opts: progress, day, rand, habits, blocked, placement, usable(challenge)
+-- opts: progress, day, rand, habits, blocked, placement, size, usable(challenge)
 function M.new(opts)
   local self = setmetatable({ progress = opts.progress, day = opts.day, rand = opts.rand, bags = {}, queue = {},
     index = 1, results = {}, requeued = {}, placement = opts.placement or false,
@@ -37,13 +37,17 @@ function M.new(opts)
     end
     return self
   end
+  local size = opts.size or M.SIZE
+  -- A short round has room for one new skill, or it would all be new. A first round has nothing else to
+  -- mix in, so it always gets two.
+  local max_new = (size >= 8 or not next(opts.progress.skills)) and schedule.MAX_NEW or 1
   local pick = schedule.pick(opts.progress, opts.day,
-    { habits = opts.habits, blocked = opts.blocked, size = M.SIZE, rand = opts.rand })
+    { habits = opts.habits, blocked = opts.blocked, size = size, max_new = max_new, rand = opts.rand })
   self.ids = pick.ids
   -- Deal whole passes through the skills, so each comes up about equally often. New skills lead the
   -- first two: shown with the answer, then asked from memory before the round runs out of places.
   local passes = 0
-  while #self.queue < M.SIZE do
+  while #self.queue < size do
     passes = passes + 1
     local pass, rest = {}, {}
     for _, id in ipairs(schedule.shuffle(vim.deepcopy(pick.ids), self.rand)) do
@@ -55,7 +59,7 @@ function M.new(opts)
       pass[1], pass[2] = pass[2], pass[1]
     end
     for _, id in ipairs(pass) do
-      if #self.queue < M.SIZE then
+      if #self.queue < size then
         self.queue[#self.queue + 1] = entry(self, id, { teach = passes == 1 and pick.new[id] or nil })
       end
     end
