@@ -46,6 +46,17 @@ return function(T)
         end
       end
     end
+    -- A find with a count is a different skill. Where it's shorter, the game has to say so.
+    if ch.target[1] == ch.cursor[1] then
+      local char, best = ch.lines[ch.target[1]]:sub(ch.target[2] + 1, ch.target[2] + 1), nil
+      for n = 1, 9 do
+        local keys = (n > 1 and n or "") .. (ch.target[2] > ch.cursor[2] and "f" or "F") .. char
+        vim.api.nvim_win_set_cursor(0, ch.cursor)
+        pcall(vim.cmd.normal, { keys, bang = true })
+        if not best and #keys < par and vim.deep_equal(vim.api.nvim_win_get_cursor(0), ch.target) then best = keys end
+      end
+      if best and ch.skill == "find_repeat" then T.eq(ch.shorter, best, what) end
+    end
   end
   return G
 end

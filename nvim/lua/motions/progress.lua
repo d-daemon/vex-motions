@@ -46,7 +46,7 @@ function M.lines(opts)
     end
   end
   local function back(days)
-    return days <= 0 and "in your next round" or days == 1 and "tomorrow" or "in " .. days .. " days"
+    return days <= 0 and "due now" or days == 1 and "tomorrow" or "in " .. days .. " days"
   end
   for _, group in ipairs({ { "Well known", known }, { "In practice", practice } }) do
     if #group[2] > 0 then title(("%s (%d)"):format(group[1], #group[2])) end
@@ -59,7 +59,7 @@ function M.lines(opts)
     add("  " .. vim.trim(table.concat(row, " ")))
   end
 
-  local days = opts.activity.days
+  local days = activity.sound(opts.activity.days)
   local now = period(days, "normal", opts.day - M.DAYS + 1, opts.day)
   local before = period(days, "normal", opts.day - 2 * M.DAYS + 1, opts.day - M.DAYS)
   local compare = now.commands >= M.ENOUGH and before.commands >= M.ENOUGH

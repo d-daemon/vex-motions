@@ -64,6 +64,9 @@ local function remove()
   pcall(vim.rpcrequest, C.chan, "nvim_exec_lua", "vim.on_key(nil, vim.api.nvim_create_namespace('vex_motions_coach'))", {})
 end
 
+local off = {} -- suggestions to leave out
+for id in (vim.env.MOTIONS_COACH_OFF or ""):gmatch("[^,]+") do off[id] = true end
+
 local function attach(path)
   local chan = editor.connect(path)
   if not chan then return false end
@@ -82,6 +85,11 @@ local function attach(path)
     for k in ("h j k l w b e x 0 ^ $"):gmatch("%S+") do if vim.fn.maparg(k, "n") ~= "" and not (...)[k] then out[#out + 1] = k end end
     return table.concat(out, " ")]], { C.meanings.n })
   C.remapped = names ~= "" and names or nil
+  -- Don't suggest a key that opens a file browser, say, in this editor.
+  for key, id in pairs({ ["-"] = "k_caret", ["+"] = "j_caret" }) do
+    local mapped = vim.rpcrequest(chan, "nvim_call_function", "maparg", { key, "n" }) ~= ""
+    if mapped and not C.meanings.n[key] or not keymaps.translate(key, C.maps) then off[id] = true end
+  end
   C.status = nil
   return true
 end
@@ -96,8 +104,6 @@ local function remember(finding)
 end
 
 -- Show a finding only once the person pauses, so nothing moves while they type.
-local off = {}
-for id in (vim.env.MOTIONS_COACH_OFF or ""):gmatch("[^,]+") do off[id] = true end
 local detector, timer = habits.new(off), vim.uv.new_timer()
 C.activity = activity.new()
 local function save_totals() C.activity:save(schedule.today()) end

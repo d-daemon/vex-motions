@@ -107,7 +107,7 @@ The coach only counts while it's open. Fewer slow habits is a good sign, but it 
 
 ## Your own keybinds
 
-Remapped `H` to `^`, use `jk` for Esc, or type on Colemak? Open the game from a pane running your Neovim, then press `k` on the welcome or end screen to turn on **my keys**. Prompts, answers and key counts then use your mappings, and the game remembers them. It's off until you turn it on.
+Remapped `H` to `^`, use `jk` for Esc, or type on Colemak? Open the game from a pane running your Neovim, then press `m` on the welcome or end screen to turn on **my keys**. Prompts, answers and key counts then use your mappings, and the game remembers them. It's off until you turn it on.
 
 - **What's copied:** simple mappings, where a key stands for built-in motions or edits. Mappings that call plugins, functions or `:` commands are left out, so those keys do what plain Vim does in the game.
 - **How:** they're read from the Neovim you already have open. The plugin never starts your config itself.

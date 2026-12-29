@@ -22,6 +22,16 @@ T.test("counts commands, slow habits once a run, and good uses", function()
   T.eq(saved(100), { normal = { commands = 16, slow = { jk_run = 1 },
     good = { count = 1, insert_ends = 1, find_repeat = 1, dot = 1, find = 1, to_end = 1 } } })
 end)
+T.test("each command counts once, whatever it is", function()
+  -- As the editor reports >>, >j, guw, "ayy and d/x: keys it doesn't name are "other".
+  local a, h, at = activity.new(), habits.new(), 0
+  local function press(key, op) at = at + 100; local f, cmd = h:feed({ key = key, at = at, op = op }); a:note(false, f, cmd) end
+  press("other", false); press("other", true); T.eq(a.now.normal.commands, 1)
+  press("other", false); press("j", true); T.eq(a.now.normal.commands, 2)
+  press("g", false); press("w", true); T.eq(a.now.normal.commands, 3)
+  press('"', false); press("y", false); press("y", true); T.eq(a.now.normal.commands, 4)
+  press("d", false); press("other", true); T.eq(a.now.normal.commands, 5)
+end)
 T.test("adds to what's there, whoever saved it, and keeps strict apart", function()
   fresh()
   local one, two = watch("w w"), watch("w 3 j")

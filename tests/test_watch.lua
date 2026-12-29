@@ -82,7 +82,7 @@ T.test("rules turned off stay off, in the coach you open and in the ones that op
   local event = watch(R)
   panes.b.pid = 2; event("b", 2)
   T.eq(R.env.MOTIONS_COACH_OFF, "k_caret,dd_run")
-  for _, bad in ipairs({ { "k_carrot" }, "k_caret", { 3 } }) do
+  for _, bad in ipairs({ { "k_carrot" }, "k_caret", { 3 }, { k_caret = true } }) do
     local ok, err = pcall(setup, { coach_off = bad })
     T.ok(not ok and err:find("coach_off") and err:find("k_caret") and err:find("dd_run"), tostring(err))
   end

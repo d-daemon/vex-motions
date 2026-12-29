@@ -27,6 +27,26 @@ function A:note(strict, finding, cmd)
   end
 end
 
+-- The days that make sense, in case the file was edited or damaged inside.
+function M.sound(days)
+  local out = {}
+  local function counts(t)
+    local good = {}
+    for k, n in pairs(type(t) == "table" and t or {}) do if type(n) == "number" then good[k] = n end end
+    return next(good) and good or nil
+  end
+  for day, modes in pairs(days) do
+    for _, mode in ipairs({ "normal", "strict" }) do
+      local d = type(modes) == "table" and modes[mode]
+      if type(d) == "table" and type(d.commands) == "number" then
+        out[day] = out[day] or {}
+        out[day][mode] = { commands = d.commands, slow = counts(d.slow), good = counts(d.good) }
+      end
+    end
+  end
+  return out
+end
+
 local function merge(into, from)
   for k, v in pairs(from) do
     if type(v) == "table" then merge(part(into, k), v) else add(into, k, v) end
@@ -39,6 +59,7 @@ function A:save(day)
   if not next(self.now) then return true end
   local ok = pcall(function()
     local data = store.load("activity.json", { days = {} }, "days")
+    data.days = M.sound(data.days)
     merge(part(data.days, tostring(day)), self.now)
     for d in pairs(data.days) do
       if (tonumber(d) or 0) < day - M.KEEP then data.days[d] = nil end

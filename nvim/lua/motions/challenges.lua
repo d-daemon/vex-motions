@@ -132,8 +132,8 @@ add("change", "Change the next word to “fast”", "a ▮slow train", "cwfast<E
 add("change", "Change “one or two” to “three”", "wait ▮one or two days", "c3wthree<Esc>", "wait three days")
 add("change", "Change “size” to “area”", "print(▮size, name)", "cwarea<Esc>", "print(area, name)")
 
-add("find_repeat", "Move to the third comma", "▮one, two, three◎, four, five", "f,;;")
-add("find_repeat", "Move to the third dash", "▮2026-12-28◎-draft", "f-;;")
+add("find_repeat", "Move to the third comma", "▮one, two, three◎, four, five", "f,;;", nil, { shorter = "3f," })
+add("find_repeat", "Move to the third dash", "▮2026-12-28◎-draft", "f-;;", nil, { shorter = "3f-" })
 add("find_repeat", "Move to the second dot", "▮app.user◎.name.first", "f.;")
 
 add("around_word", "Delete the word and its space", "a big r▮ed ball", "daw", "a big ball")

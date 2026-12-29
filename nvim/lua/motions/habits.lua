@@ -67,8 +67,10 @@ function H:command(ev)
     return nil
   end
   if OPERATOR[key] and not cmd.op and not ev.op then cmd.op, cmd.digits = key, nil; return nil end
+  if key == '"' then self.last = nil; return nil end -- a register for the command that follows
   self.cmd = {}
-  if ev.op and not cmd.op then key = "other" end -- the operator itself wasn't reported
+  -- The rest of an operator that isn't reported by name, such as > or gu, which was counted already.
+  if ev.op and not cmd.op then self.last = nil; return nil end
   return { key = key == cmd.op and "line" or key, count = cmd.count, op = cmd.op }
 end
 

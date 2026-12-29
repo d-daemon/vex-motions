@@ -78,7 +78,7 @@ local function map(buf, lhs, fn, modes)
   end
 end
 local function quit() vim.cmd("qall!") end
-local function keys_line() return "k my keys " .. (my_keys() and "on" or "off") end
+local function keys_line() return "m my keys " .. (my_keys() and "on" or "off") end
 -- Returns a line to show, explaining what changed.
 local function toggle_keys()
   if not yours then
@@ -128,7 +128,7 @@ local function load_text()
     G.help = G.help + 1
     load_text_again()
   end, { "n", "x" })
-  if not e.challenge.record then map(buf, "q", function() end) end -- no accidental macro recording
+  if not e.challenge.record then map(buf, "q", function() end, { "n", "x" }) end -- no accidental macro recording
 end
 function load_text_again() load_text(); challenge_footer() end
 
@@ -212,10 +212,11 @@ function show_summary()
   end
   local buf = screen:page(lines)
   local function footer(note)
-    screen:footer({ note or "", { (r.placement and "Space first round" or "Space another round") .. "   " .. keys_line() .. "   p progress   q quit", "MotionsDim" } })
+    local scroll = #lines > api.nvim_win_get_height(screen.main) and "j k scroll   " or ""
+    screen:footer({ note or "", { scroll .. (r.placement and "Space first round" or "Space another round") .. "   " .. keys_line() .. "   p progress   q quit", "MotionsDim" } })
   end
   footer()
-  map(buf, "k", function() footer(toggle_keys()) end)
+  map(buf, "m", function() footer(toggle_keys()) end)
   map(buf, { "<Space>", "<CR>" }, function() start_round(false) end)
   map(buf, "p", function() show_progress(show_summary) end)
   map(buf, "q", quit)
@@ -264,7 +265,7 @@ function welcome()
     screen:footer({ note or "", { "Space start   s skip, I'm new to Vim   " .. keys_line() .. "   p progress   q quit", "MotionsDim" } })
   end
   footer()
-  map(buf, "k", function() footer(toggle_keys()) end)
+  map(buf, "m", function() footer(toggle_keys()) end)
   map(buf, { "<Space>", "<CR>" }, function() start_round(true) end)
   map(buf, "p", function() show_progress(welcome) end)
   map(buf, "s", function() progress.placed = true; start_round(false) end)
@@ -305,6 +306,11 @@ api.nvim_create_autocmd({ "CursorMoved", "TextChanged", "InsertLeave", "ModeChan
     end)
   end,
 })
+-- A remapped key can still start a recording. Goals don't count during one, so only allow it where it's taught.
+api.nvim_create_autocmd("RecordingEnter", { callback = function()
+  if G.state == "challenge" and G.round:current().challenge.record then return end
+  vim.schedule(function() if vim.fn.reg_recording() ~= "" then vim.cmd("normal! q") end end)
+end })
 -- Before Neovim 0.13, startup moves to the top window after this file runs, without firing WinEnter.
 api.nvim_create_autocmd("VimEnter", { once = true, callback = function() api.nvim_set_current_win(screen.main) end })
 api.nvim_create_autocmd("WinEnter", { callback = function()

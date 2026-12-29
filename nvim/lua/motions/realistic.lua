@@ -22,7 +22,7 @@ local function inside_word(line, col) -- a letter with more of the word on both 
 end
 local function indent(line) return #line:match("^ *") + 1 end
 
--- Each finds goals in lines: { from = { row, col }, to = { row, col }, keys, word }, columns from 1.
+-- Each finds goals in lines: { from = { row, col }, to = { row, col }, keys, word, shorter }, columns from 1.
 
 local function finds(low, high)
   return function(lines)
@@ -34,7 +34,8 @@ local function finds(low, high)
           local char, nth = line:sub(col, col), 0
           for at = start + 1, col do if line:sub(at, at) == char then nth = nth + 1 end end
           if nth >= low and nth <= high then
-            out[#out + 1] = { from = { row, start }, to = { row, col }, keys = "f" .. char .. (";"):rep(nth - 1) }
+            out[#out + 1] = { from = { row, start }, to = { row, col }, keys = "f" .. char .. (";"):rep(nth - 1),
+              shorter = nth > 2 and nth .. "f" .. char or nil }
           end
         end
       end
@@ -151,7 +152,8 @@ for id, goals_in in pairs(made) do
       lines[row] = lines[row]:sub(1, col - 1) .. m[2] .. lines[row]:sub(col)
     end
     return challenges.make(id, ("In this %s file, %s"):format(file[2],
-      goal.word and "jump to the next “" .. goal.word .. "”" or "move to the highlighted character"), table.concat(lines, "\n"), goal.keys)
+      goal.word and "jump to the next “" .. goal.word .. "”" or "move to the highlighted character"),
+      table.concat(lines, "\n"), goal.keys, nil, { shorter = goal.shorter })
   end
 end
 return M

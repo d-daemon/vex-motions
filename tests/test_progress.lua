@@ -25,7 +25,7 @@ T.test("skills are grouped, with when they return; blocked and forgotten ones ar
   local t = page({ words = { box = 3, due = 107, seen = 1 }, find = { box = 5, due = 101, seen = 1 }, delete = { box = 2, due = 90, seen = 1 },
     gone = { box = 4, due = 1, seen = 1 } }, nil, { half_page = true })
   has(t, "Well known (2)"); has(t, "In practice (1)"); has(t, "New (37)")
-  T.ok(t:find("w b e +in 7 days"), t); T.ok(t:find("f t +tomorrow"), t); T.ok(t:find("d %+ motion +in your next round"), t)
+  T.ok(t:find("w b e +in 7 days"), t); T.ok(t:find("f t +tomorrow"), t); T.ok(t:find("d %+ motion +due now"), t)
   lacks(t, "Ctrl-d"); lacks(t, "gone")
 end)
 T.test("compares the last 14 days with the 14 before, by commands watched", function()
@@ -47,6 +47,18 @@ end)
 T.test("strict mode has a part of its own", function()
   local t = page(nil, { ["100"] = { strict = { commands = 50, slow = { jk_run = 3 } } } })
   has(t, "strict"); has(t, "50 commands on 1 day"); has(t, "Nothing yet")
+end)
+T.test("damaged days are left out, on the page and when saving", function()
+  local bad = { ["100"] = 5, ["99"] = "x", ["98"] = vim.NIL, ["97"] = { normal = 3 }, ["96"] = { normal = { commands = "many", slow = 4, good = { count = {} } } },
+    ["95"] = { normal = { commands = 7, slow = { jk_run = 1 } } } }
+  has(page(nil, bad), "7 commands on 1 day")
+  local activity = require("motions.activity")
+  store.save("activity.json", { days = bad })
+  local a = activity.new()
+  a:note(false, nil, { key = "w" })
+  T.ok(a:save(100))
+  local days = store.load("activity.json", nil, "days").days
+  T.eq({ days["100"], days["95"].normal.commands, days["99"] }, { { normal = { commands = 1 } }, 7 })
 end)
 T.test("every rule has a name", function()
   for _, id in ipairs(require("motions.habits").IDS) do T.ok(progress.NAMES[id], id) end

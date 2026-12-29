@@ -59,7 +59,8 @@ function M.find_repeat(rand)
     if i < times and rand(2) == 1 then line[#line + 1] = word(rand, letter) end
   end
   line[#line + 1] = word(rand, letter)
-  return challenges.make("find_repeat", GO, START .. table.concat(line, " "), "f" .. letter .. (";"):rep(times - 1))
+  return challenges.make("find_repeat", GO, START .. table.concat(line, " "), "f" .. letter .. (";"):rep(times - 1),
+    nil, { shorter = times > 2 and times .. "f" .. letter or nil })
 end
 
 -- `n` lines of a few words, with marks at the start of the given ones.

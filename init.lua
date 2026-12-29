@@ -103,7 +103,7 @@ local function with(opts)
     local ids, known = dofile(ROOT .. "/nvim/lua/motions/habits.lua").IDS, {}
     for _, id in ipairs(ids) do known[id] = true end
     local fine = type(opts.coach_off) == "table"
-    for _, id in ipairs(fine and opts.coach_off or {}) do fine = fine and known[id] end
+    for i, id in pairs(fine and opts.coach_off or {}) do fine = fine and type(i) == "number" and known[id] end
     if not fine then error("vex-motions: coach_off must be a list of these: " .. table.concat(ids, ", "), 0) end
   end
   P.round_size = ("%d"):format(round_size)

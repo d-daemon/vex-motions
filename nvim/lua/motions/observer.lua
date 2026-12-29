@@ -1,15 +1,15 @@
 -- The only code that runs inside your own Neovim. It is sent over your editor's socket by the coach.
 --
--- What it reports: the names of normal-mode command keys from the fixed list below, and when they
--- were pressed, and whether an operator such as d was waiting for them. What it never reports: text you type, searches, file names, or the character given
--- to f, t, r, a mark, a register or a macro.
+-- What it reports: the names of normal-mode command keys from the fixed list below, when they were
+-- pressed, and whether an operator such as d was waiting for them. What it never reports: text you
+-- type, searches, file names, or the character given to f, t, r, a mark, a register or a macro.
 -- It must stay self-contained: the coach sends this file's source, not the module.
 local channel, strict, meanings = ...
 local NAME = "vex_motions_coach"
 local ns = vim.api.nvim_create_namespace(NAME)
 
 local ALLOWED = {}
-for k in ("h j k l w b e W B E 0 ^ $ i a I A o O x d c y D C p . ; , n N G { } % * f F t T g 1 2 3 4 5 6 7 8 9 <Up> <Down> <Left> <Right> <C-D> <C-U> <Esc> - +"):gmatch("%S+") do
+for k in ("h j k l w b e W B E 0 ^ $ i a I A o O x d c y D C p . ; , n N G { } % * f F t T g 1 2 3 4 5 6 7 8 9 <Up> <Down> <Left> <Right> <C-D> <C-U> <Esc> - + \""):gmatch("%S+") do
   ALLOWED[k] = true
 end
 -- The key after these is an argument: it is dropped, whatever it is.
