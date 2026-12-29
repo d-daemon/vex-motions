@@ -96,7 +96,9 @@ local function remember(finding)
 end
 
 -- Show a finding only once the person pauses, so nothing moves while they type.
-local detector, timer = habits.new(), vim.uv.new_timer()
+local off = {}
+for id in (vim.env.MOTIONS_COACH_OFF or ""):gmatch("[^,]+") do off[id] = true end
+local detector, timer = habits.new(off), vim.uv.new_timer()
 function MotionsEvent(ev)
   if C.paused then return end
   C.pending = detector:feed(ev) or C.pending

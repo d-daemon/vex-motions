@@ -40,7 +40,7 @@ T.test("other routes reach the goal without using the skill", function()
     { "to_end", "D", "d$" }, { "lines", "dd", "Vd" }, { "insert_ends", "A;<Esc>", "$a;<Esc>" },
     { "find_repeat", "f,;;", "3f," }, { "around_word", "daw", "bdw" }, { "star", "*", "G$b" },
     { "half_page", "<C-d>", "6j" }, { "dot", "dd..", "3dd" }, { "find_operator", "dt,", "dw" },
-    { "file_ends", "gg", "26k" }, { "open_line", "otwo<Esc>", "A<CR>two<Esc>" },
+    { "file_ends", "gg", "26k" }, { "line_above", "-", "k^" }, { "open_line", "otwo<Esc>", "A<CR>two<Esc>" },
   }) do
     T.eq({ play(find(c[1], c[2]), c[3]) }, { true, false }, c[1] .. " with " .. c[3])
   end

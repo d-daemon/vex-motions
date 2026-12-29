@@ -1,7 +1,7 @@
 -- The only code that runs inside your own Neovim. It is sent over your editor's socket by the coach.
 --
 -- What it reports: the names of normal-mode command keys from the fixed list below, and when they
--- were pressed. What it never reports: text you type, searches, file names, or the character given
+-- were pressed, and whether an operator such as d was waiting for them. What it never reports: text you type, searches, file names, or the character given
 -- to f, t, r, a mark, a register or a macro.
 -- It must stay self-contained: the coach sends this file's source, not the module.
 local channel, strict, meanings = ...
@@ -9,7 +9,7 @@ local NAME = "vex_motions_coach"
 local ns = vim.api.nvim_create_namespace(NAME)
 
 local ALLOWED = {}
-for k in ("h j k l w b e W B E 0 ^ $ i a I A o O x d c y D C p . ; , n N G { } % * f F t T g 1 2 3 4 5 6 7 8 9 <Up> <Down> <Left> <Right> <C-D> <C-U> <Esc>"):gmatch("%S+") do
+for k in ("h j k l w b e W B E 0 ^ $ i a I A o O x d c y D C p . ; , n N G { } % * f F t T g 1 2 3 4 5 6 7 8 9 <Up> <Down> <Left> <Right> <C-D> <C-U> <Esc> - +"):gmatch("%S+") do
   ALLOWED[k] = true
 end
 -- The key after these is an argument: it is dropped, whatever it is.
@@ -40,7 +40,7 @@ local function watch(typed)
   local now = vim.uv.hrtime() / 1e6
   run = (key == run_key and now - last < 1000) and run + 1 or 1
   run_key, last = key, now
-  vim.rpcnotify(channel, "nvim_exec_lua", "MotionsEvent(...)", { { key = ALLOWED[key] and key or "other", at = now } })
+  vim.rpcnotify(channel, "nvim_exec_lua", "MotionsEvent(...)", { { key = ALLOWED[key] and key or "other", at = now, op = mode ~= "n" } })
   if strict and mode == "n" and SLOW[key] and run > 3 then return true end
 end
 

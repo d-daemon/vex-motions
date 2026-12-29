@@ -17,10 +17,56 @@ T.test("habit rules", function()
   T.eq(feed("j j j j j j", 1500), nil, "slow presses aren't a run")
   T.eq(feed("w w j w w"), nil)
 end)
-T.test("every habit points at a real skill", function()
-  for _, k in ipairs({ "j", "k", "l", "h", "w", "b", "x", "e" }) do
-    T.ok(require("motions.skills").by_id[feed((k .. " "):rep(6)).skill], k)
+-- Everything suggested on the way, not only at the end.
+local function all(keys, off)
+  local h, at, out = habits.new(off), 0, {}
+  for k in keys:gmatch("%S+") do
+    at = at + 100
+    local f = h:feed({ key = k, at = at })
+    if f then out[#out + 1] = f.rule .. ": " .. f.try end
   end
+  return out
+end
+T.test("the newer rules", function()
+  T.eq(all("D a"), { "D_a: C" }); T.eq(all("D A"), { "D_a: C" })
+  T.eq(all("d t i"), { "dt_i: ct + character" }); T.eq(all("d f i"), { "dt_i: cf + character" })
+  T.eq(all("d w d w i"), { "dw_i: cw" })
+  T.eq(all("k ^"), { "k_caret: -" }); T.eq(all("j ^"), { "j_caret: +" })
+  T.eq(all("d d d d d d d d"), { "dd_run: 3dd or dd then .", "dd_run: 4dd or dd then ." })
+end)
+T.test("keys that only look like a slow habit get no suggestion", function()
+  for _, keys in ipairs({ "d d $", "c c $", "1 0 i", "2 0 i", "y $ a", "d k ^", "3 k ^", "k k ^", "d d d d", "3 d d 3 d d 3 d d",
+    "d <Esc> $", "d other $", "$ other a", "2 d w i", "d 2 w i", "f 0 other i", "j 5 j j j j", "d j j j j j" }) do
+    T.eq(all(keys), {}, keys)
+  end
+  T.eq(all("d $ a"), { "d_dollar: D" })
+end)
+T.test("an operator waits through a pause, unless the editor says it was cancelled", function()
+  local h = habits.new()
+  h:feed({ key = "d", at = 0, op = false })
+  T.eq(h:feed({ key = "$", at = 5000, op = true }).try, "D")
+  h:feed({ key = "d", at = 6000, op = false })
+  T.eq(h:feed({ key = "$", at = 6100, op = false }), nil)
+end)
+T.test("a run counts as one habit, however long", function()
+  local h, first = habits.new(), 0
+  for i = 1, 20 do local f = h:feed({ key = "j", at = i * 100 }); if f and f.first then first = first + 1 end end
+  T.eq(first, 1)
+end)
+T.test("every rule points at a real skill, has an id, and can be turned off", function()
+  local by_rule = { jk_run = "j j j j j", l_run = "l l l l l", h_run = "h h h h h", w_run = "w w w w w", b_run = "b b b b b",
+    x_run = "x x x x", dd_run = "d d d d d d", zero_i = "0 i", caret_i = "^ i", dollar_a = "$ a", d_dollar = "d $", c_dollar = "c $",
+    dw_i = "d w i", D_a = "D a", dt_i = "d t i", k_caret = "k ^", j_caret = "j ^" }
+  local ids = vim.tbl_keys(by_rule)
+  table.sort(ids)
+  T.eq(habits.IDS, ids)
+  for id, keys in pairs(by_rule) do
+    local f = feed(keys)
+    T.eq(f.rule, id)
+    T.ok(require("motions.skills").by_id[f.skill], id .. " points at " .. f.skill)
+    T.eq(all(keys, { [id] = true }), {}, id .. " turned off")
+  end
+  T.eq(feed(("k "):rep(16)).skill, "half_page")
 end)
 
 local file = vim.fn.tempname()
@@ -46,6 +92,26 @@ T.test("notices a run, suggests once you pause, and saves only the skill and a c
   local saved = store.load("habits.json")
   T.eq(vim.tbl_keys(saved.skills), { "count" })
   T.eq(vim.tbl_keys(saved), { "skills" })
+  c.stop(); ed.stop()
+end)
+
+T.test("a rule turned off in the options stays quiet", function()
+  local ed = editor()
+  local c = child(T, { "--clean", "-u", "nvim/coach.lua" },
+    { MOTIONS_PID = tostring(ed.pid), MOTIONS_STATE = store.dir(), MOTIONS_QUIET_MS = "80", MOTIONS_COACH_OFF = "jk_run,dd_run" })
+  T.wait("attach", function() return c.lua("return Motions.status == nil") end)
+  ed.type("jjjjjjj"); vim.wait(250)
+  T.eq(c.lua("return Motions.shown == nil"), true)
+  ed.type("$a<Esc>")
+  T.wait("other rules still work", function() return c.lua("return Motions.shown and Motions.shown.try") == "A" end)
+  c.stop(); ed.stop()
+end)
+T.test("dd then $ is no slow habit in a real editor, but d$ is", function()
+  local ed = editor(); local c = coach(ed)
+  ed.type("jdd$"); vim.wait(250)
+  T.eq(c.lua("return Motions.shown == nil"), true)
+  ed.type("0d$")
+  T.wait("D", function() return c.lua("return Motions.shown and Motions.shown.try") == "D" end)
   c.stop(); ed.stop()
 end)
 

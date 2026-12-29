@@ -28,6 +28,7 @@ M.list = {
   { id = "half_page", keys = "Ctrl-d Ctrl-u", say = "half a page down or up", needs = { "file_ends" }, chords = { "ctrl+d", "ctrl+u" } },
   { id = "find_operator", keys = "dt, cf)", say = "verb, then till or through a character", needs = { "find", "change" } },
   { id = "dot", keys = ".", say = "repeat the last change", needs = { "change", "find_repeat" } },
+  { id = "line_above", keys = "- +", say = "first letter of the line above, or below", needs = { "hjkl", "line_ends" } },
 }
 
 M.by_id = {}

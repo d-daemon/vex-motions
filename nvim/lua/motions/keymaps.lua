@@ -125,7 +125,7 @@ end
 function M.label(text, maps)
   if not maps then return text end
   return (text:gsub("%S+", function(word)
-    if word:find("^%+") or word:find("^×") or word:find("^Ctrl") or word:find("^motion") or word == "or" or word == "character" then return word end
+    if word:find("^%+") or word:find("^×") or word:find("^Ctrl") or word:find("^motion") or word == "or" or word == "then" or word == "character" then return word end
     return M.translate(word, maps) or word
   end))
 end

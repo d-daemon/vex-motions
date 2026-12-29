@@ -178,6 +178,11 @@ add("dot", "Delete the first three words", "▮so well then we begin", "dw..", "
 add("dot", "Put - at the start of both lines", "on▮e\ntwo", "I- <Esc>j.", "- one\n- two")
 add("dot", "Change both “cat” to “dog”", "a ▮cat and a cat", "cwdog<Esc>3w.", "a dog and a dog")
 
+add("line_above", GO, "if ready then\n  ◎start(engine)\n  wait(▮5)\nend", "-")
+add("line_above", GO, "def main():\n    load(na▮me)\n    ◎save(name)", "+")
+add("line_above", GO, "list:\n  ◎- apples\n  - pears\n  - green pl▮ums", "2-")
+add("line_above", GO, "▮steps\n  one\n  two\n    ◎three\n  four", "3+")
+
 function M.for_skill(id)
   return vim.tbl_filter(function(c) return c.skill == id end, M.all)
 end

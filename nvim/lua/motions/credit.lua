@@ -105,6 +105,7 @@ M.RULES = {
   half_page = move("<C-D> <C-U>"),
   find_operator = operate("d c y", set("f F t T")),
   dot = edit("."),
+  line_above = move("- +"),
 }
 
 -- maps: your own mappings, if they're in use.
