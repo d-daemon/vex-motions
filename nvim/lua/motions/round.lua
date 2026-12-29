@@ -3,9 +3,11 @@
 local skills = require("motions.skills")
 local challenges = require("motions.challenges")
 local schedule = require("motions.schedule")
+local generate = require("motions.generate")
 local M = {}
 
 M.SIZE, M.PLACEMENT_SIZE, M.GAP = 10, 12, 4
+M.RECENT = 6 -- snippets remembered for each skill, so they aren't shown again soon
 -- Spread across the course, hardest first: solving one also settles what it builds on.
 M.PLACEMENT = { "find_operator", "inner_pair", "search", "to_end", "count", "yank", "open_line",
   "inner_quote", "file_ends", "lines", "words", "insert_ends" }
@@ -13,22 +15,48 @@ M.PLACEMENT = { "find_operator", "inner_pair", "search", "to_end", "count", "yan
 local Round = {}
 Round.__index = Round
 
-local function next_challenge(self, id)
-  local bag = self.bags[id]
-  if not bag or #bag == 0 then
-    bag = schedule.shuffle(vim.tbl_filter(self.usable, challenges.for_skill(id)), self.rand)
-    self.bags[id] = bag
+-- Adds a snippet to the end of a list of the latest ones.
+local function note(list, id)
+  list[#list + 1] = id
+  while #list > M.RECENT do table.remove(list, 1) end
+end
+
+local function made_up(self, id, shown)
+  for _ = 1, generate[id] and 10 or 0 do
+    local ch = generate[id](self.rand)
+    if self.usable(ch) and not vim.tbl_contains(shown, ch.id) then return ch end
   end
-  return table.remove(bag)
+end
+
+-- One of the hand-written snippets: any that wasn't shown lately, or else the one shown longest ago.
+local function written(self, id, shown)
+  local fresh, oldest, age = {}, nil, nil
+  for _, ch in ipairs(vim.tbl_filter(self.usable, challenges.for_skill(id))) do
+    local at
+    for i, seen in ipairs(shown) do if seen == ch.id then at = i end end
+    if not at then fresh[#fresh + 1] = ch
+    elseif not age or at < age then oldest, age = ch, at end
+  end
+  return #fresh > 0 and fresh[self.rand(#fresh)] or oldest
+end
+
+local function next_challenge(self, id, teach)
+  -- The whole round is chosen before any of it is played, so count what is already in it too.
+  local shown = self.shown[id] or vim.deepcopy((self.progress.recent or {})[id] or {})
+  self.shown[id] = shown
+  local ch = not teach and self.rand(2) == 1 and made_up(self, id, shown) or written(self, id, shown)
+  note(shown, ch.id)
+  return ch
 end
 
 local function entry(self, id, fields)
-  return vim.tbl_extend("force", { skill = id, challenge = next_challenge(self, id) }, fields or {})
+  fields = fields or {}
+  return vim.tbl_extend("force", { skill = id, challenge = next_challenge(self, id, fields.teach) }, fields)
 end
 
 -- opts: progress, day, rand, habits, blocked, placement, size, usable(challenge)
 function M.new(opts)
-  local self = setmetatable({ progress = opts.progress, day = opts.day, rand = opts.rand, bags = {}, queue = {},
+  local self = setmetatable({ progress = opts.progress, day = opts.day, rand = opts.rand, shown = {}, queue = {},
     index = 1, results = {}, requeued = {}, placement = opts.placement or false,
     usable = opts.usable or function() return true end }, Round)
   if self.placement then
@@ -103,6 +131,11 @@ end
 -- Records how the current challenge went and moves on. Returns false when the round is over.
 function Round:finish(outcome)
   local e = self:current()
+  if e.challenge.id then
+    self.progress.recent = self.progress.recent or {}
+    self.progress.recent[e.skill] = self.progress.recent[e.skill] or {}
+    note(self.progress.recent[e.skill], e.challenge.id)
+  end
   if self.placement then
     schedule.place(self.progress, e.skill, outcome, self.day)
   elseif not e.teach then

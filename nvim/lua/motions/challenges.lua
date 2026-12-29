@@ -5,8 +5,10 @@ local M = { all = {} }
 
 local START, TARGET = "▮", "◎"
 
-local function add(skill, prompt, text, solution, result)
-  local ch = { id = skill .. "/" .. (#M.all + 1), skill = skill, prompt = prompt, solution = solution, lines = {} }
+-- The id comes from the content, so it stays the same when other challenges are added.
+function M.make(skill, prompt, text, solution, result)
+  local id = vim.fn.sha256(table.concat({ text, solution, result or "" }, "\n\n")):sub(1, 8)
+  local ch = { id = skill .. "/" .. id, skill = skill, prompt = prompt, solution = solution, lines = {} }
   for i, line in ipairs(vim.split(text, "\n", { plain = true })) do
     -- Marks are removed left to right, so the second one's column is measured without the first.
     for _ = 1, 2 do
@@ -22,8 +24,9 @@ local function add(skill, prompt, text, solution, result)
     ch.lines[i] = line
   end
   if result then ch.result = vim.split(result, "\n", { plain = true }) end
-  M.all[#M.all + 1] = ch
+  return ch
 end
+local function add(...) M.all[#M.all + 1] = M.make(...) end
 
 local GO = "Move to the highlighted character"
 local function numbered(n, start, target)
@@ -51,14 +54,23 @@ add("line_ends", "Move to the first letter of the line", "    ◎return value or
 add("delete", "Delete the word “very”", "a ▮very good idea", "dw", "a good idea")
 add("delete", "Delete “really quite ”", "it is ▮really quite simple", "d2w", "it is simple")
 add("delete", "Delete back to the start of the line", "TODO: ▮ship it", "d0", "ship it")
+add("delete", "Delete the word “old”", "remove the ▮old files", "dw", "remove the files")
+add("delete", "Delete the last three words", "send it now▮ or maybe later", "d3e", "send it now")
+add("delete", "Delete “not ”", "this is ▮not finished", "dw", "this is finished")
 
 add("insert_ends", "Add ; to the end of the line", "let ▮x = 10", "A;<Esc>", "let x = 10;")
 add("insert_ends", "Put # at the start of the line", "print(▮total)", "I#<Esc>", "#print(total)")
 add("insert_ends", "Add , to the end of the line", "  ▮width = 80", "A,<Esc>", "  width = 80,")
+add("insert_ends", "Put - at the start of the line", "buy ▮milk", "I- <Esc>", "- buy milk")
+add("insert_ends", "Add : to the end of the line", "if r▮eady", "A:<Esc>", "if ready:")
+add("insert_ends", "Put “not ” before the first word", "  ready ▮to go", "Inot <Esc>", "  not ready to go")
 
 add("inner_word", "Change the word under the cursor to “new”", "the o▮ld value", "ciwnew<Esc>", "the new value")
 add("inner_word", "Change the word under the cursor to “sum”", "return tot▮al + tax", "ciwsum<Esc>", "return sum + tax")
 add("inner_word", "Delete just the word under the cursor (keep both spaces)", "left mid▮dle right", "diw", "left  right")
+add("inner_word", "Change the word under the cursor to “max”", "limit = mini▮mum + 1", "ciwmax<Esc>", "limit = max + 1")
+add("inner_word", "Change the word under the cursor to “west”", "go no▮rth today", "ciwwest<Esc>", "go west today")
+add("inner_word", "Delete just the name (keep the dots)", "app.conf▮ig.name", "diw", "app..name")
 
 add("find", GO, "▮total = price ◎* quantity", "f*")
 add("find", GO, "▮user◎.name = input", "f.")
@@ -67,6 +79,9 @@ add("find", "Move to just before the comma", "▮call(firs◎t, second)", "t,")
 add("lines", "Delete the whole line", "keep\ndele▮te me\nkeep too", "dd", "keep\nkeep too")
 add("lines", "Duplicate this line below", "alpha\nbe▮ta\ngamma", "yyp", "alpha\nbeta\nbeta\ngamma")
 add("lines", "Replace the whole line with “ok”", "start\nfix ▮this line\nend", "ccok<Esc>", "start\nok\nend")
+add("lines", "Delete both lines marked x", "top\nx▮ one\nx two\nbottom", "2dd", "top\nbottom")
+add("lines", "Move this line down by one", "se▮cond\nfirst\nthird", "ddp", "first\nsecond\nthird")
+add("lines", "Replace the whole line with “done”", "wash▮ the car\nbuy milk", "ccdone<Esc>", "done\nbuy milk")
 
 add("count", GO, numbered(9, 2, 8), "6j")
 add("count", GO, numbered(9, 9, 4), "5k")
@@ -79,18 +94,30 @@ add("file_ends", "Jump to line 14", numbered(30, 1, 14), "14G")
 add("inner_pair", "Change what's inside the parentheses to “x”", "local total = compute(▮alpha, beta)", "ci(x<Esc>", "local total = compute(x)")
 add("inner_pair", "Empty the parentheses", "print(one, ▮two, three)", "di(", "print()")
 add("inner_pair", "Empty the braces", "opts = {a = 1, ▮b = 2}", "di{", "opts = {}")
+add("inner_pair", "Change what's inside the parentheses to “y”", "if (a ▮and b) then", "ci(y<Esc>", "if (y) then")
+add("inner_pair", "Empty the inner parentheses", "max(1, min(▮2, 3))", "di(", "max(1, min())")
+add("inner_pair", "Change what's inside the braces to “id”", "import { na▮me, age } from users", "ci{id<Esc>", "import {id} from users")
 
 add("open_line", "Add a line “two” below this one", "o▮ne\nthree", "otwo<Esc>", "one\ntwo\nthree")
 add("open_line", "Add a line “one” above this one", "t▮wo\nthree", "Oone<Esc>", "one\ntwo\nthree")
 add("open_line", "Add a line “end” below this one", "if ready then\n▮go()", "oend<Esc>", "if ready then\ngo()\nend")
+add("open_line", "Add a line “b” below this one", "▮a\nc\nd", "ob<Esc>", "a\nb\nc\nd")
+add("open_line", "Add a line “# setup” above this one", "install▮()\nrun()", "O# setup<Esc>", "# setup\ninstall()\nrun()")
+add("open_line", "Add a line “milk” below this one", "eggs\nbr▮ead", "omilk<Esc>", "eggs\nbread\nmilk")
 
 add("to_end", "Delete from the cursor to the end of the line", "keep this▮ but not this part", "D", "keep this")
 add("to_end", "Change the rest of the line to “nil”", "result = ▮compute(a, b, c)", "Cnil<Esc>", "result = nil")
 add("to_end", "Delete the comment", "x = 1▮ -- remove this comment", "D", "x = 1")
+add("to_end", "Delete from the cursor to the end of the line", "https://example.com▮/a/long/path", "D", "https://example.com")
+add("to_end", "Change the rest of the line to “soon”", "we ship ▮on the first of May", "Csoon<Esc>", "we ship soon")
+add("to_end", "Change the rest of the line to “0”", "timeout = ▮60 * 1000 + delay", "C0<Esc>", "timeout = 0")
 
 add("inner_quote", "Change the quoted text to “hi”", 'say("good ▮morning all")', 'ci"hi<Esc>', 'say("hi")')
 add("inner_quote", "Empty the quotes", "name = 'some ▮old name'", "di'", "name = ''")
 add("inner_quote", "Change the quoted text to “no”", 'answer = "yes ▮please"', 'ci"no<Esc>', 'answer = "no"')
+add("inner_quote", "Empty the quotes", 'title = "a long ▮draft title"', 'di"', 'title = ""')
+add("inner_quote", "Change the quoted text to “dark”", "theme('ve▮ry light', 2)", "ci'dark<Esc>", "theme('dark', 2)")
+add("inner_quote", "Change the quoted text to “ls”", "run `git ▮status` first", "ci`ls<Esc>", "run `ls` first")
 
 add("search", GO, "▮start here\nsome text\nmore words\nthe ◎needle is here\nlast line", "/needle<CR>")
 add("search", "Jump to the third “cat”", "▮pets\ncat one\ndog\ncat two\nbird\n◎cat three", "/cat<CR>nn")
@@ -99,6 +126,9 @@ add("search", "Jump to the “bug” above you", "a\nb\n◎bug one\nc\n▮here\n
 add("change", "Change “two words” to “one”", "say ▮two words now", "c2wone<Esc>", "say one now")
 add("change", "Change the next word to “blue”", "color ▮red here", "cwblue<Esc>", "color blue here")
 add("change", "Change from the cursor back to the line start to “b”", "old name▮ = 1", "c0b<Esc>", "b = 1")
+add("change", "Change the next word to “fast”", "a ▮slow train", "cwfast<Esc>", "a fast train")
+add("change", "Change “one or two” to “three”", "wait ▮one or two days", "c3wthree<Esc>", "wait three days")
+add("change", "Change “size” to “area”", "print(▮size, name)", "cwarea<Esc>", "print(area, name)")
 
 add("find_repeat", "Move to the third comma", "▮one, two, three◎, four, five", "f,;;")
 add("find_repeat", "Move to the third dash", "▮2026-12-28◎-draft", "f-;;")
@@ -107,6 +137,9 @@ add("find_repeat", "Move to the second dot", "▮app.user◎.name.first", "f.;")
 add("around_word", "Delete the word and its space", "a big r▮ed ball", "daw", "a big ball")
 add("around_word", "Delete the word and its space", "please do n▮ot stop", "daw", "please do stop")
 add("around_word", "Delete the word and its space", "copy the wh▮ole file", "daw", "copy the file")
+add("around_word", "Delete the word and its space", "open the fr▮ont door", "daw", "open the door")
+add("around_word", "Delete the word and its space", "a real▮ly good plan", "daw", "a good plan")
+add("around_word", "Delete the last word and the space before it", "read this tw▮ice", "daw", "read this")
 
 add("paragraph", "Jump to the next blank line", "▮function one\n  body\n  body\nend\n◎\nfunction two\n  body\nend", "}")
 add("paragraph", "Jump to the previous blank line", "intro\n◎\nfirst\nsecond\nthird\nfour▮th", "{")
@@ -119,6 +152,9 @@ add("star", "Jump to the next “path”", "open(▮path)\nread()\nclose()\nretu
 add("yank", "Copy this word and put it at the end of the line", "▮ab = x", "yiw$p", "ab = xab")
 add("yank", "Copy “key ” and put it on the empty line", "▮key value\n", "ywjp", "key value\nkey ")
 add("yank", "Copy to the end of the line and put it on the empty line", "say ▮hello there\n", "y$jp", "say hello there\nhello there")
+add("yank", "Copy “total” and put it on the empty line", "to▮tal = 5\n", "yiwjp", "total = 5\ntotal")
+add("yank", "Copy “red ” and put it on the empty line", "▮red green blue\n", "ywjp", "red green blue\nred ")
+add("yank", "Copy what's inside the parentheses and put it on the empty line", "sum(▮a, b)\n", "yi(jp", "sum(a, b)\na, b")
 
 add("percent", "Jump to the matching bracket", "if ▮(a and (b or c) and d◎) then", "%")
 add("percent", "Jump to the matching brace", "▮{\n  one,\n  { two },\n  three\n◎}", "%")
@@ -131,10 +167,16 @@ add("half_page", "Go a full page down in two halves (12 lines)", numbered(40, 1,
 add("find_operator", "Delete everything up to the comma", "call(▮first_long_name, second)", "dt,", "call(, second)")
 add("find_operator", "Delete through the colon", "▮warning: disk is full", "df:", " disk is full")
 add("find_operator", "Change everything up to ) to “0”", "wait(▮timeout + delay)", "ct)0<Esc>", "wait(0)")
+add("find_operator", "Delete everything up to the semicolon", "run(); ▮old_call(1, 2); stop()", "dt;", "run(); ; stop()")
+add("find_operator", "Delete through the slash", "▮usr-local/bin", "df/", "bin")
+add("find_operator", "Change everything up to ] to “1”", "list[▮index + offset]", "ct]1<Esc>", "list[1]")
 
 add("dot", "Delete all three lines marked x", "▮x\nx\nx\nkeep", "dd..", "keep")
 add("dot", "Change both “foo” to “a”", "▮foo and foo", "cwa<Esc>ww.", "a and a")
 add("dot", "Add ; to both lines", "o▮ne\ntwo", "A;<Esc>j.", "one;\ntwo;")
+add("dot", "Delete the first three words", "▮so well then we begin", "dw..", "we begin")
+add("dot", "Put - at the start of both lines", "on▮e\ntwo", "I- <Esc>j.", "- one\n- two")
+add("dot", "Change both “cat” to “dog”", "a ▮cat and a cat", "cwdog<Esc>3w.", "a dog and a dog")
 
 function M.for_skill(id)
   return vim.tbl_filter(function(c) return c.skill == id end, M.all)

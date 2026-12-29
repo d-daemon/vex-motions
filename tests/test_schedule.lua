@@ -140,6 +140,52 @@ T.test("a miss returns once, at least 3 challenges later", function()
     end
   end end
 end)
+T.test("a snippet seen lately isn't shown again, in a round or the next", function()
+  local all = {}
+  for _, s in ipairs(skills.list) do all[s.id] = { box = 1, due = 1, seen = 0 } end
+  local choices, last, made = {}, {}, 0
+  for _, s in ipairs(skills.list) do choices[s.id] = #require("motions.challenges").for_skill(s.id) end
+  local p, rand, written = prog(all), T.rand(5), {}
+  for _, ch in ipairs(require("motions.challenges").all) do written[ch.id] = true end
+  for day = 1, 120 do
+    local r = R.new({ progress = p, day = day, rand = rand })
+    while r:current() do
+      local e = r:current()
+      local before = last[e.skill] or {}
+      if choices[e.skill] >= 6 then
+        for i = math.max(1, #before - 2), #before do T.ok(before[i] ~= e.challenge.id, e.skill .. " repeats " .. e.challenge.id) end
+      end
+      before[#before + 1] = e.challenge.id
+      last[e.skill] = before
+      if not written[e.challenge.id] then made = made + 1 end
+      r:finish("clean")
+    end
+    T.ok(#(p.recent.count or {}) <= 6)
+  end
+  T.ok(made > 50, "generated snippets are used: " .. made)
+end)
+T.test("a new skill is taught with a hand-written snippet", function()
+  local written = {}
+  for _, ch in ipairs(require("motions.challenges").all) do written[ch.id] = true end
+  for seed = 1, 100 do
+    local p = prog()
+    for _, id in ipairs({ "hjkl", "words", "line_ends", "delete", "insert_ends", "inner_word" }) do p.skills[id] = { box = 2, due = 60, seen = 1 } end
+    for _, e in ipairs(R.new({ progress = p, day = 50, rand = T.rand(seed) }).queue) do
+      if e.teach then T.ok(written[e.challenge.id], e.challenge.id) end
+    end
+  end
+end)
+T.test("made-up snippets your keys can't type are left out", function()
+  local p = prog()
+  for _, s in ipairs(skills.list) do p.skills[s.id] = { box = 2, due = 1, seen = 1 } end
+  local written = {}
+  for _, ch in ipairs(require("motions.challenges").all) do written[ch] = true end
+  for seed = 1, 30 do
+    for _, e in ipairs(R.new({ progress = p, day = 50, rand = T.rand(seed), usable = function(ch) return written[ch] end }).queue) do
+      T.ok(written[e.challenge])
+    end
+  end
+end)
 T.test("saving round-trips, and a damaged file is set aside", function()
   local p = prog({ words = { box = 2, due = 3, seen = 1 } })
   store.save("progress.json", p)

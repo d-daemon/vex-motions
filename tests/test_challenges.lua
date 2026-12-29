@@ -25,6 +25,20 @@ T.test("every skill has at least 3 challenges, and prerequisites come first", fu
     for _, n in ipairs(s.needs) do T.ok(skills.by_id[n] and skills.by_id[n].order < s.order, s.id .. " needs " .. n) end
   end
 end)
+T.test("ids are unique, and depend only on the challenge itself", function()
+  local seen = {}
+  for _, ch in ipairs(challenges.all) do T.ok(not seen[ch.id], "twice: " .. ch.id); seen[ch.id] = true end
+  local function make() return challenges.make("find", "p", "▮a ◎b", "fb") end
+  T.eq(make().id, make().id)
+  T.ok(make().id ~= challenges.make("find", "p", "▮a c ◎b", "fb").id)
+  local n = #challenges.all
+  make()
+  T.eq(#challenges.all, n, "make doesn't add to the list")
+end)
+T.test("editing skills have at least 6 challenges", function()
+  for _, id in ipairs({ "delete", "insert_ends", "inner_word", "lines", "inner_pair", "open_line", "to_end", "inner_quote",
+    "change", "around_word", "yank", "find_operator", "dot" }) do T.ok(#challenges.for_skill(id) >= 6, id) end
+end)
 T.test("other routes pass too", function()
   T.ok(play({ lines = { "f(abc)" }, cursor = { 1, 2 }, result = { "f(x)" } }, "ct)x<Esc>"))
   T.ok(play({ lines = { "a b c" }, cursor = { 1, 0 }, target = { 1, 4 } }, "$"))
