@@ -8,7 +8,7 @@ package.path = here .. "/lua/?.lua;" .. package.path
 
 local judge, schedule = require("motions.judge"), require("motions.schedule")
 local rounds, skills = require("motions.round"), require("motions.skills")
-local store, ui = require("motions.store"), require("motions.ui")
+local store, ui, credit = require("motions.store"), require("motions.ui"), require("motions.credit")
 local keymaps, editor, challenges = require("motions.keymaps"), require("motions.editor"), require("motions.challenges")
 
 local api = vim.api
@@ -117,7 +117,7 @@ end
 local function load_text()
   local e = G.round:current()
   local buf = screen:text(e.challenge)
-  G.buf, G.keys, G.run, G.run_key = buf, {}, 0, nil
+  G.buf, G.keys, G.typed, G.run, G.run_key = buf, {}, {}, 0, nil
   map(buf, "<BS>", function() G.restarts = G.restarts + 1; load_text_again() end)
   map(buf, "<Tab>", function()
     if G.round.placement then return G.finish("miss") end
@@ -152,6 +152,7 @@ local function solved()
   local e = G.round:current()
   local par = judge.par(answer(e.challenge))
   local outcome = G.help == 2 and "miss" or G.help == 1 and "hint"
+    or not credit.used(e.skill, G.typed, my_keys()) and "other"
     or (#G.keys > par + schedule.SLACK or G.restarts > 0) and "long" or "clean"
   show_feedback(e, par, outcome)
 end
@@ -161,10 +162,10 @@ function show_feedback(e, par, outcome)
   local s, mine = skills.by_id[e.skill], ui.pretty(table.concat(G.keys))
   local function redraw()
     local lines = {}
-    if #G.keys <= par then
+    if #G.keys <= par and outcome ~= "other" then
       lines[1] = { ("✓  %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
     else
-      lines[1] = { ("✓  you   %s     %d keys"):format(mine, #G.keys), "MotionsGood" }
+      lines[1] = { ("✓  you   %s     %d key%s"):format(mine, #G.keys, #G.keys == 1 and "" or "s"), "MotionsGood" }
       lines[2] = ("   try   %s     %d key%s"):format(ui.pretty(answer(e.challenge)), par, par == 1 and "" or "s")
     end
     lines[#lines + 1] = "   " .. label(s) .. ":  " .. s.say
@@ -193,7 +194,7 @@ function show_summary()
     if known > 0 then lines[#lines + 1] = ""; lines[#lines + 1] = "These come back now and then, just to check." end
   else
     screen:header({ { "Vex Motions   round done", "MotionsDim" }, "", { "That's today's practice", "MotionsTitle" } })
-    local words = { clean = "from memory", long = "solved the long way", hint = "needed a hint", miss = "needed the answer" }
+    local words = { clean = "from memory", long = "solved the long way", other = "solved another way", hint = "needed a hint", miss = "needed the answer" }
     for _, s in ipairs(skills.list) do
       if r.results[s.id] then
         local days = progress.skills[s.id].due - G.day
@@ -273,6 +274,7 @@ vim.on_key(function(_, typed)
     end
   end
   vim.list_extend(G.keys, keymaps.tokens(key))
+  G.typed[#G.typed + 1] = { key = key, mode = mode }
 end, api.nvim_create_namespace("vex_motions_play"))
 
 api.nvim_create_autocmd({ "CursorMoved", "TextChanged", "InsertLeave", "ModeChanged" }, {

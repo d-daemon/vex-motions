@@ -85,6 +85,27 @@ T.test("hints, answer, restart, undo and blocked repeats", function()
   T.wait("exit on :q", function() return vim.fn.jobwait({ c.id }, 0)[1] ~= -1 end)
 end)
 
+T.test("another route is accepted, but isn't credited as from memory", function()
+  local all = {}
+  for _, s in ipairs(require("motions.skills").list) do all[s.id] = { box = 2, due = 100, seen = 1 } end
+  store.save("progress.json", { skills = all, placed = true })
+  local c = start()
+  c.lua([[for _, ch in ipairs(require("motions.challenges").all) do
+    if ch.solution == "/needle<CR>" then Motions.round.queue[1] = { skill = "search", challenge = ch } end end]])
+  c.type("<BS>")
+  T.wait("restart", function() return c.lua("return vim.api.nvim_buf_get_lines(Motions.buf, 0, 1, false)[1]") == "start here" end)
+  c.lua("Motions.restarts = 0")
+  c.type("7w")
+  T.wait("solved", function() return state(c) == "feedback" end)
+  T.eq(c.lua("return Motions.outcome"), "other")
+  T.ok(screen_text(c):find("/ n e e d l e Enter", 1, true), "shows the skill's own keys: " .. screen_text(c))
+  c.type("<Space>")
+  T.wait("next", function() return state(c) == "challenge" end)
+  local e = store.load("progress.json").skills.search
+  T.eq({ e.box, e.due }, { 2, 101 })
+  c.stop()
+end)
+
 T.test(":q quits cleanly even with a goal check still queued", function()
   for _, keys in ipairs({ "l:q<CR>", "dt, q:q<CR>", "x:q<CR>", "ihello<Esc>:q<CR>" }) do
     local c = start()

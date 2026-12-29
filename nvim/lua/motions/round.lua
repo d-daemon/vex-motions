@@ -40,16 +40,23 @@ function M.new(opts)
   local pick = schedule.pick(opts.progress, opts.day,
     { habits = opts.habits, blocked = opts.blocked, size = M.SIZE, rand = opts.rand })
   self.ids = pick.ids
-  -- Deal whole passes through the skills, so each comes up about equally often.
+  -- Deal whole passes through the skills, so each comes up about equally often. New skills lead the
+  -- first two: shown with the answer, then asked from memory before the round runs out of places.
+  local passes = 0
   while #self.queue < M.SIZE do
-    local pass = schedule.shuffle(vim.deepcopy(pick.ids), self.rand)
+    passes = passes + 1
+    local pass, rest = {}, {}
+    for _, id in ipairs(schedule.shuffle(vim.deepcopy(pick.ids), self.rand)) do
+      local list = passes <= 2 and pick.new[id] and pass or rest
+      list[#list + 1] = id
+    end
+    vim.list_extend(pass, rest)
     if #pass > 1 and #self.queue > 0 and self.queue[#self.queue].skill == pass[1] then
-      pass[1], pass[#pass] = pass[#pass], pass[1]
+      pass[1], pass[2] = pass[2], pass[1]
     end
     for _, id in ipairs(pass) do
       if #self.queue < M.SIZE then
-        self.queue[#self.queue + 1] = entry(self, id, { teach = pick.new[id] })
-        pick.new[id] = nil -- shown with its answer once, then asked from memory
+        self.queue[#self.queue + 1] = entry(self, id, { teach = passes == 1 and pick.new[id] or nil })
       end
     end
   end

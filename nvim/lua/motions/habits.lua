@@ -16,7 +16,7 @@ rule("j k <Up> <Down>", 5, vertical)
 rule("l <Right>", 5, function() return "w  or  f + character", "jump by word, or straight to a character" end, "find")
 rule("h <Left>", 5, function() return "b  or  F + character", "jump back by word, or to a character" end, "words")
 rule("w W e", 5, function() return "f + character", "find goes straight there" end, "find")
-rule("b B", 5, function() return "F + character", "find backwards goes straight there" end, "find")
+rule("b B", 5, function() return "F + character", "find backward goes straight there" end, "find")
 rule("x", 4, function() return "dw  or  dt + character", "delete, then say how far" end, "delete")
 
 -- Short sequences with a shorter equivalent.

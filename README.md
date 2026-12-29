@@ -4,7 +4,7 @@
 
 **Learn Vim motions in Rex terminal, minus the vexing part.**
 
-Practise Vim motions in short daily rounds inside the [Rex](https://www.superlogical.com/rex) terminal, with a coach that spots slow habits while you edit.
+Practice Vim motions in short daily rounds inside the [Rex](https://www.superlogical.com/rex) terminal, with a coach that spots slow habits while you edit.
 
 - **Play** opens a floating pane with a round of about ten short challenges, in real Neovim.
 - **Coach** sits beside the Neovim you work in, spots slow habits such as `jjjjjjjj`, and adds them to your next round.
@@ -82,11 +82,11 @@ Tested in Rex for Mac with a local server. The game and coach run on the machine
 | Falling back to `hjkl` and arrows | Blocks the 4th repeat during rounds. The same study found disabling the slow route raised hotkey use from 28.9% to 72.8% | [Grossman et al., CHI 2007](https://www.dgp.toronto.edu/~ravin/papers/chi2007_learninghotkeys.pdf) |
 | Forgetting | Skills return after 1, 3, 7, 16, then 35 days | [Kostuk and Gutwin, GI 2026](https://cs.uwaterloo.ca/~dvogel/gi2026/posters/1025c.pdf) |
 | Knowing a key but not when to use it | Mixes skills, so you have to choose | [Contextual interference meta-analysis](https://pubmed.ncbi.nlm.nih.gov/39205981/) |
-| Too much to memorise | Teaches phrases: change + inside + parentheses = `ci(` | trust me bro (source: me) |
+| Too much to memorize | Teaches phrases: change + inside + parentheses = `ci(` | trust me bro (source: me) |
 
 **How strong is this evidence?** Mixed. The hotkey study was a controlled experiment, but about menus, not Vim. The spacing study had 13 people and found no significant difference in final test scores. The mixing research is about motor skills in general. Nobody has yet measured whether this game works.
 
-There are no lives, timers or streaks. Any keys that reach the goal are right; you just get to see a shorter way.
+There are no lives, timers or streaks. Any keys that reach the goal are right, but a skill only counts as "from memory" if you used its own keys. Otherwise you see them, and it comes back tomorrow.
 
 ## Your own keybinds
 
@@ -121,6 +121,6 @@ Challenges are in `nvim/lua/motions/challenges.lua`. Each has a hand-written goa
 
 The floating-tutor approach was inspired by [Rex Tutor](https://github.com/jaipandya/rex-tutor) by Jai Pandya.
 
-Vex Motions is an independent project, not affiliated with or endorsed by Vim, Superlogical, or Google. The banner's obstacle is a pixel-art homage to the Vim logo, which belongs to its respective owners and isn't covered by this project's MIT licence.
+Vex Motions is an independent project, not affiliated with or endorsed by Vim, Superlogical, or Google. The banner's obstacle is a pixel-art homage to the Vim logo, which belongs to its respective owners and isn't covered by this project's MIT license.
 
 [MIT](LICENSE)

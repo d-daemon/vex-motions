@@ -39,8 +39,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           mode: "silent"
-          trusted-author-associations: "owner, member"
-          honeypot: true
+          trusted-author-associations: "owner, member, collaborator, contributor"
 
       - name: Handle flagged PR
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
@@ -96,7 +95,7 @@ jobs:
             if (!alreadyCommented) {
               const closingNote = shouldClose
                 ? "We're closing this for now as the account looks automated. If we got that wrong, please reply here and a maintainer will reopen this for you."
-                : "If this was flagged in error, we apologise! Just let us know.";
+                : "If this was flagged in error, we apologize! Just let us know.";
 
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
