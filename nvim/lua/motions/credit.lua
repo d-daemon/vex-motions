@@ -77,9 +77,9 @@ local function operate(ops, keys)
   ops = set(ops)
   return function(c) return ops[c.op] and keys[c.key] end
 end
-local function object(ops, key, args)
-  ops, args = set(ops), set(args)
-  return function(c) return ops[c.op] and c.key == key and args[c.arg] end
+local function object(ops, keys, args)
+  ops, keys, args = set(ops), set(keys), set(args)
+  return function(c) return ops[c.op] and keys[c.key] and args[c.arg] end
 end
 
 local ACTS = set("d c y x s r ~ J > <lt> u U p I A D C S R X Y")
@@ -126,6 +126,11 @@ M.RULES = {
   case = edit("~"),
   indent = operate("> <lt>", set("line")),
   indent_motion = function(c) return (c.op == ">" or c.op == "<lt>") and (MOTION[c.key] or c.key == "i" or c.key == "a") end,
+  paragraph_object = object("d c y > <lt>", "i a", "p"),
+  tag_object = object("d c", "i a", "t"),
+  bracket_object = object("d c", "i a", "[ ]"),
+  marks = function(c) return c.key == "`" or c.key == "'" end,
+  macro = function(c) return c.key == "@" end,
 }
 
 -- maps: your own mappings, if they're in use.

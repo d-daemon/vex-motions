@@ -228,6 +228,29 @@ add("indent_motion", "Indent this line and the next", "if ready then\n▮load()\
 add("indent_motion", "Move these three lines back to the left", "  ▮one\n  two\n  three\nfour", "<lt>2j", "one\ntwo\nthree\nfour")
 add("indent_motion", "Indent everything up to the blank line", "▮a\nb\nc\nd\n\ne", ">}", "  a\n  b\n  c\n  d\n\ne")
 
+add("paragraph_object", "Delete this paragraph and the blank line after it", "first\nst▮ill first\n\nsecond", "dap", "second")
+add("paragraph_object", "Empty this paragraph, but keep the blank lines around it", "top\n\none\nt▮wo\nthree\n\nend", "dip", "top\n\n\nend")
+add("paragraph_object", "Replace this paragraph with “new”", "top\n\nold o▮ne\nold two\n\nend", "cipnew<Esc>", "top\n\nnew\n\nend")
+
+add("tag_object", "Change the text in the tag to “hi”", "<b>good ▮morning</b>", "cithi<Esc>", "<b>hi</b>")
+add("tag_object", "Empty the list item", "<ul><li>buy ▮milk</li></ul>", "dit", "<ul><li></li></ul>")
+add("tag_object", "Change the heading to “Home”", "<h1>\n  The o▮ld page\n</h1>", "citHome<Esc>", "<h1>Home</h1>")
+
+add("bracket_object", "Empty the square brackets", "sizes = [1, ▮2, 3]", "di[", "sizes = []")
+add("bracket_object", "Change the index to “0”", "print(list[na▮me + 1])", "ci[0<Esc>", "print(list[0])")
+add("bracket_object", "Change what's inside the inner square brackets to “x”", "grid = [[a, ▮b], [c, d]]", "ci[x<Esc>", "grid = [[x], [c, d]]")
+
+add("marks", "Delete the first line, then come back and delete the rest of this one", "delete me\none\ntwo\nthree\nfour\nfive\nsix▮ and more\nseven",
+  "maggdd`aD", "one\ntwo\nthree\nfour\nfive\nsix\nseven")
+add("marks", "Add ; to the last line, then come back and delete “bad ”", "a ▮bad start\nb\nc\nd\ne\nthe end", "maGA;<Esc>`adw", "a start\nb\nc\nd\ne\nthe end;")
+add("marks", "Put # on the first line, then come back and make this letter a capital", "title\none\ntwo\nthree\nfour\ncall ▮bob now",
+  "maggI#<Esc>`a~", "#title\none\ntwo\nthree\nfour\ncall Bob now")
+
+local RECORD = { record = true }
+add("macro", "Add ; to all four lines. Record it once, then play it", "▮one\ntwo\nthree\nfour", "qaA;<Esc>jq3@a", "one;\ntwo;\nthree;\nfour;", RECORD)
+add("macro", "Put every line in quotes", "▮red\ngreen\nblue", 'qaI"<Esc>A"<Esc>jq2@a', '"red"\n"green"\n"blue"', RECORD)
+add("macro", "Delete the first word of every line and add a comma", "▮1 red\n2 green\n3 blue\n4 pink", "qa0dwA,<Esc>jq3@a", "red,\ngreen,\nblue,\npink,", RECORD)
+
 function M.for_skill(id)
   return vim.tbl_filter(function(c) return c.skill == id end, M.all)
 end

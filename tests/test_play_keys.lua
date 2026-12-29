@@ -4,6 +4,11 @@ local game, store = dofile("tests/game.lua")(T), require("motions.store")
 local make = require("motions.challenges").make
 local state, screen_text, with_challenge = game.state, game.screen_text, game.with_challenge
 
+local function written(skill, solution)
+  for _, ch in ipairs(require("motions.challenges").for_skill(skill)) do if ch.solution == solution then return ch end end
+end
+local function front(c, skill) c.lua("Motions.round.queue[1].skill = ...", skill) end
+
 T.test("a macro can be recorded where the challenge asks for one, and only there", function()
   local c = with_challenge(make("dot", "p", "▮a\nb", "qaA;<Esc>jq@a", "a;\nb;", { record = true }))
   c.type("qaA;<Esc>jA;<Esc>")
@@ -24,6 +29,27 @@ T.test("a macro can be recorded where the challenge asks for one, and only there
   T.eq(c.lua("return vim.fn.reg_recording()"), "")
   c.stop()
 end)
+T.test("a taught macro plays back past the limit on repeated keys, and leaves nothing behind", function()
+  local c = with_challenge(written("macro", "qaA;<Esc>jq3@a"))
+  front(c, "macro")
+  c.lua("Motions.round.queue[2].challenge = Motions.round.queue[1].challenge")
+  c.type("qaA;<Esc>jq3@a")
+  T.wait("solved", function() return state(c) == "feedback" end)
+  T.eq(c.lua("return Motions.outcome"), "clean")
+  T.ok(not screen_text(c):find("bigger jump", 1, true))
+  c.type("<Space>")
+  T.wait("next", function() return state(c) == "challenge" end)
+  T.eq(c.lua("return vim.fn.getreg('a')"), "")
+  c.stop()
+  -- A macro of plain moves isn't blocked either: only typed keys are.
+  c = with_challenge(make("dot", "p", "▮a\nb\nc\nd\ne\nf\ng\nh", "Gx", "a\nb\nc\nd\ne\nf\ng\n", { record = true }))
+  c.type("qajq6@a"); vim.wait(50)
+  T.eq(c.lua("return vim.api.nvim_win_get_cursor(0)[1]"), 8)
+  c.type("x")
+  T.wait("solved", function() return state(c) == "feedback" end)
+  c.type("q")
+  T.wait("q quits again", function() return vim.fn.jobwait({ c.id }, 0)[1] ~= -1 end)
+end)
 T.test("Backspace and Tab work from visual mode", function()
   local c = with_challenge(make("dot", "p", "▮a b\nb", "x", "z"))
   c.type("vw<Tab>")
@@ -34,10 +60,6 @@ T.test("Backspace and Tab work from visual mode", function()
   T.eq(c.lua("return { vim.api.nvim_get_mode().mode, #Motions.keys }"), { "n", 0 })
   c.stop()
 end)
-local function written(skill, solution)
-  for _, ch in ipairs(require("motions.challenges").for_skill(skill)) do if ch.solution == solution then return ch end end
-end
-local function front(c, skill) c.lua("Motions.round.queue[1].skill = ...", skill) end
 T.test("selecting and deleting is credited, and shows the shorter way", function()
   local c = with_challenge(written("visual_char", "viwd"))
   front(c, "visual_char")

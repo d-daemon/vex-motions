@@ -43,7 +43,10 @@ T.test("other routes reach the goal without using the skill", function()
     { "visual_char", "viwd", "diw" }, { "visual_char", "viwd", "viw<Esc>diw" }, { "visual_line", "V2jd", "3dd" },
     { "visual_line", "V2jd", "v2j$d" }, { "visual_block", "<C-v>jjI#<Esc>", "I#<Esc>j.j." },
     { "undo", "u", "Obeta<Esc>" }, { "redo", "<C-r>", "dd" }, { "replace", "ra", "sa<Esc>" }, { "join", "J", "A two<Esc>jdd" },
-    { "case", "~", "rH" }, { "indent", ">>", "I  <Esc>" }, { "indent_motion", ">j", ">>j." }, { "open_line", "otwo<Esc>", "A<CR>two<Esc>" },
+    { "case", "~", "rH" }, { "indent", ">>", "I  <Esc>" }, { "indent_motion", ">j", ">>j." },
+    { "paragraph_object", "dap", "kd2j" }, { "tag_object", "cithi<Esc>", "T>ct<lt>hi<Esc>" }, { "bracket_object", "di[", "T[dt]" },
+    { "marks", "maGA;<Esc>`adw", "GA;<Esc>gg0wdw" }, { "macro", "qaA;<Esc>jq3@a", "A;<Esc>j.j.j." },
+    { "macro", "qaA;<Esc>jq3@a", "qaA;<Esc>qj.j.j." }, { "open_line", "otwo<Esc>", "A<CR>two<Esc>" },
   }) do
     T.eq({ play(find(c[1], c[2]), c[3]) }, { true, false }, c[1] .. " with " .. c[3])
   end
@@ -52,7 +55,8 @@ T.test("variations on a skill's own keys count", function()
   for _, c in ipairs({
     { "hjkl", "jj", "2j" }, { "words", "ww", "2w" }, { "search", "/cat<CR>nn", "/cat three<CR>" },
     { "search", "/bug<CR>N", "?bug<CR>" }, { "delete", "d2w", "2dw" }, { "inner_pair", "di(", "dib" },
-    { "yank", "yiw$p", '"ayiw$"ap' }, { "count", "4w", "2w2w" }, { "visual_char", "viwd", "viwx" }, { "indent_motion", ">j", ">+" }, { "visual_line", "V2jd", "Vjjx" },
+    { "yank", "yiw$p", '"ayiw$"ap' }, { "count", "4w", "2w2w" }, { "visual_char", "viwd", "viwx" }, { "indent_motion", ">j", ">+" }, { "marks", "maGA;<Esc>`adw", "mxGA;<Esc>`xdw" },
+    { "macro", "qaA;<Esc>jq3@a", "qbA;<Esc>jq@b@@@@" }, { "inner_pair", "di(", "di)" }, { "visual_line", "V2jd", "Vjjx" },
     { "visual_block", "<C-v>jjI#<Esc>", "<C-v>2jI#<Esc>" },
   }) do
     T.eq({ play(find(c[1], c[2]), c[3]) }, { true, true }, c[1] .. " with " .. c[3])

@@ -106,6 +106,19 @@ T.test("short rounds meet every skill too, one at a time", function()
     T.eq(vim.tbl_count(p.skills), #skills.list, "seed " .. seed)
   end
 end)
+T.test("someone who finished the first 25 skills gets the newer ones, two a round", function()
+  T.eq(#skills.list, 41)
+  local p, rand = prog(), T.rand(2)
+  for i = 1, 25 do p.skills[skills.list[i].id] = { box = 5, due = 30, seen = 1 } end
+  T.eq(skills.list[25].id, "dot")
+  for day = 1, 12 do
+    local r, taught = R.new({ progress = p, day = day, rand = rand }), 0
+    for _, e in ipairs(r.queue) do if e.teach then taught = taught + 1 end end
+    T.ok(taught <= 2 and (taught > 0 or vim.tbl_count(p.skills) == 41), "day " .. day .. ": " .. taught)
+    while r:current() do r:finish("clean") end
+  end
+  T.eq(vim.tbl_count(p.skills), 41)
+end)
 T.test("solving another way is no proof: placement ignores it, and a round asks again tomorrow", function()
   local p = prog({ find = { box = 3, due = 10, seen = 1 } })
   S.place(p, "search", "other", 10)

@@ -39,6 +39,11 @@ M.list = {
   { id = "case", keys = "~", say = "switch between small and capital letters", needs = { "hjkl" } },
   { id = "indent", keys = ">> <<", say = "shift the line right or left", needs = { "lines" } },
   { id = "indent_motion", keys = "> + motion", say = "shift, then say how far", needs = { "indent", "count" } },
+  { id = "paragraph_object", keys = "dip dap", say = "inside a paragraph, or around it with its blank line", needs = { "inner_word", "paragraph" } },
+  { id = "tag_object", keys = "cit dit", say = "change or delete, inside the tag", needs = { "inner_pair" } },
+  { id = "bracket_object", keys = "ci[ di[", say = "change or delete, inside the square brackets", needs = { "inner_pair" } },
+  { id = "marks", keys = "ma `a", say = "mark a place, then jump back to it", needs = { "file_ends" } },
+  { id = "macro", keys = "qa q @a", say = "record keys, stop, then play them back", needs = { "dot", "count" } },
 }
 
 M.by_id = {}
