@@ -36,5 +36,39 @@ local function with_challenge(ch)
   c.lua("Motions.restarts = 0")
   return c
 end
-return { start = start, state = state, info = info, solve = solve, screen_text = screen_text, with_challenge = with_challenge }
+local WINDOWS = [[local o = {}
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local b = vim.api.nvim_win_get_buf(w)
+    o[#o + 1] = { b == Motions.buf and "text" or vim.bo[b].buftype, vim.api.nvim_win_get_height(w), vim.api.nvim_win_get_width(w),
+      table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n") }
+  end
+  return { o, #vim.api.nvim_list_tabpages(), vim.api.nvim_get_current_buf() == Motions.buf }]]
+-- Three full-width strips, one tab, and the cursor in the text.
+local function whole(c)
+  local ok, got = pcall(c.lua, WINDOWS)
+  if not ok then return false end
+  local w = got[1]
+  return #w == 3 and got[2] == 1 and got[3] and w[2][1] == "text" and w[1][2] == 4 and w[3][2] == 6 and w[1][3] == 90 and w[2][3] == 90
+    and w[1][4]:find("Vex Motions", 1, true) and w[3][4]:find("Backspace", 1, true) and true or false
+end
+-- The windows from top to bottom, with the header and footer as { height, width }.
+local function layout(c)
+  return c.lua([==[local o = { tabs = #vim.api.nvim_list_tabpages(), at = vim.bo.buftype == "help" and "help" or
+      vim.api.nvim_get_current_buf() == Motions.buf and "text" or "strip" }
+    local seen, layout = {}, vim.fn.winlayout()
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local b = vim.api.nvim_win_get_buf(w)
+      local all = table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n")
+      seen[w] = b == Motions.buf and "text" or vim.bo[b].buftype == "help" and "help" or all:find("Vex Motions", 1, true) and "head"
+        or all:find("Backspace", 1, true) and "foot" or "other"
+      if seen[w] == "head" or seen[w] == "foot" then o[seen[w]] = { vim.api.nvim_win_get_height(w), vim.api.nvim_win_get_width(w) } end
+    end
+    local function name(l)
+      if l[1] == "leaf" then return seen[l[2]] end
+      return l[1] .. "(" .. table.concat(vim.tbl_map(name, l[2]), " ") .. ")"
+    end
+    o.layout = name(layout)
+    return o]==])
+end
+return { start = start, whole = whole, layout = layout, state = state, info = info, solve = solve, screen_text = screen_text, with_challenge = with_challenge }
 end

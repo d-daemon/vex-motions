@@ -50,6 +50,13 @@ M.IDS = {}
 for id in pairs(ids) do M.IDS[#M.IDS + 1] = id end
 table.sort(M.IDS)
 
+-- The numbers before and after an operator multiply, as in credit.lua.
+local function count(cmd, digits)
+  cmd.digits = digits
+  local n = tonumber(digits)
+  cmd.count = n and n * (cmd.before or 1) or cmd.before
+end
+
 local H = {}
 H.__index = H
 -- off: ids of rules to leave out, as id -> true
@@ -61,13 +68,16 @@ function H:command(ev)
   local key, cmd = ev.key, self.cmd
   if cmd.op and ev.op == false then cmd = {}; self.cmd = cmd end -- cancelled by a key that isn't reported
   if key == "<Esc>" then self.cmd, self.last = {}, nil; return nil end
-  if key:match("^[1-9]$") or (key == "0" and cmd.digits) then
-    cmd.digits = (cmd.digits or "") .. key
-    cmd.count = tonumber(cmd.digits)
+  if key == "<Del>" and cmd.digits and cmd.digits ~= "" then -- takes back the last digit
+    count(cmd, cmd.digits:sub(1, -2))
     return nil
   end
-  if OPERATOR[key] and not cmd.op and not ev.op then cmd.op, cmd.digits = key, nil; return nil end
-  if key == '"' then self.last = nil; return nil end -- a register for the command that follows
+  if key:match("^[1-9]$") or (key == "0" and cmd.digits and cmd.digits ~= "") then
+    count(cmd, (cmd.digits or "") .. key)
+    return nil
+  end
+  if OPERATOR[key] and not cmd.op and not ev.op then cmd.op, cmd.before, cmd.digits = key, cmd.count, nil; return nil end
+  if key == '"' then self.last, cmd.before, cmd.digits = nil, cmd.count, nil; return nil end -- a register for the command that follows
   self.cmd = {}
   -- The rest of an operator that isn't reported by name, such as > or gu, which was counted already.
   if ev.op and not cmd.op then self.last = nil; return nil end

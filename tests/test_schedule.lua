@@ -212,4 +212,47 @@ T.test("saving round-trips, and a damaged file is set aside", function()
   store.save("progress.json", prog())
   T.eq(store.load("progress.json").skills, vim.empty_dict())
 end)
+T.test("taking a skill out of a round leaves no skill twice in a row, and teaches before asking", function()
+  local rounds = require("motions.round")
+  for seed = 1, 200 do
+    math.randomseed(seed)
+    local r = rounds.new({ progress = { skills = {} }, day = 1, rand = math.random, size = 10 })
+    local function e(s, teach) return { skill = s, teach = teach, challenge = {} } end
+    r.queue, r.index, r.ids = { e("a") }, 1 + seed % 2, { "a", "b", "c", "e", "x" }
+    for _ = 1, 25 do
+      local s = r.ids[math.random(5)]
+      if s ~= r.queue[#r.queue].skill then r.queue[#r.queue + 1] = e(s) end
+    end
+    r.queue[#r.queue + 1] = e("d", true)
+    for _, s in ipairs({ "x", "d", "b", "x", "b", "d" }) do r.queue[#r.queue + 1] = e(s) end
+    r:drop("x")
+    local taught
+    for i, q in ipairs(r.queue) do
+      T.ok(i < r.index or q.skill ~= "x", "dropped")
+      if q.teach then taught = true end
+      T.ok(q.skill ~= "d" or taught, "taught first")
+      T.ok(i == 1 or i < r.index or r.queue[i - 1].skill ~= q.skill, "twice in a row, seed " .. seed)
+    end
+  end
+end)
+T.test("a missed skill still waits its turn when another is taken out of the round", function()
+  local rounds = require("motions.round")
+  local repeats = 0
+  for seed = 1, 300 do
+    math.randomseed(seed)
+    local progress = { skills = {} }
+    for _, sk in ipairs(require("motions.skills").list) do progress.skills[sk.id] = { box = 5, due = 500, seen = 1 } end
+    for _, id in ipairs({ "words", "find", "count", "delete", "half_page", "file_ends" }) do progress.skills[id] = { box = 1, due = 1, seen = 1 } end
+    local r = rounds.new({ progress = progress, day = 1, rand = math.random, size = 12 })
+    if r:current().skill ~= "half_page" then
+      local missed = r:current().skill
+      r:finish("miss")
+      r:drop("half_page")
+      for i, e in ipairs(r.queue) do
+        if e.again then repeats = repeats + 1; T.ok(e.skill == missed and i >= 1 + rounds.GAP, "back after " .. i - 1 .. ", seed " .. seed) end
+      end
+    end
+  end
+  T.ok(repeats > 200, "it was tested")
+end)
 T.done()

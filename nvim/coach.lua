@@ -1,6 +1,7 @@
 -- The coach panel. Run by the Rex plugin beside your Neovim: MOTIONS_PID is the program in that pane.
 if vim.fn.has("nvim-0.11") == 0 then
   vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Vex Motions needs Neovim 0.11 or newer.", "Type :q to close this." })
+  vim.bo.modified = false -- or :q would refuse
   return
 end
 local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")

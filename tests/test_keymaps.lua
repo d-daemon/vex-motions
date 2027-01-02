@@ -109,6 +109,23 @@ T.test("without any remaps, m explains what to do", function()
   T.wait("note", function() return text(c):find("Open the game from a pane") end)
   c.stop()
 end)
+T.test("your own Ctrl-I works, and without one it still jumps", function()
+  for mapped, col in pairs({ ["<C-I>"] = 4, H = 0 }) do
+    store.save("keymaps.json", { n = { [mapped] = "$" }, o = {}, i = {} })
+    local skills = {}
+    for _, s in ipairs(require("motions.skills").list) do skills[s.id] = { box = 2, due = 100, seen = 1 } end
+    store.save("progress.json", { skills = skills, placed = true, settings = { my_keys = true } })
+    local c = game()
+    c.lua([[Motions.round.queue[1] = { skill = "count", challenge = { skill = "count", prompt = "p", solution = "x",
+      lines = { "aa bb", "b" }, cursor = { 1, 0 }, result = { "never" } } }]])
+    c.type("<BS>"); vim.wait(50)
+    c.type("<C-i>"); vim.wait(50)
+    T.eq(c.lua("return vim.api.nvim_win_get_cursor(0)"), { 1, col }, mapped)
+    c.type("<Tab>")
+    T.wait("Tab is still the hint", function() return c.lua("return Motions.help") == 1 end)
+    c.stop()
+  end
+end)
 T.test("the coach understands remaps and suggests in your keys; strict works too", function()
   local file = vim.fn.tempname()
   vim.fn.writefile(vim.split(("x\n"):rep(40), "\n"), file)

@@ -3,6 +3,14 @@
 -- maps = { n = { [lhs] = rhs }, o = {...}, x = {...}, i = {...} }, all in <Key> notation.
 local M = {}
 
+-- Neovim does the same for a keypad key as for the key it stands for, but reports it by its own name.
+local KEYPAD = { kPlus = "+", kMinus = "-", kMultiply = "*", kDivide = "/", kPoint = ".", kComma = ",", kEqual = "=", kEnter = "<CR>", kDel = "<Del>",
+  kUp = "<Up>", kDown = "<Down>", kLeft = "<Left>", kRight = "<Right>", kHome = "<Home>", kEnd = "<End>", kPageUp = "<PageUp>", kPageDown = "<PageDown>" }
+function M.plain(key)
+  local name = key:match("^<(k%w+)>$")
+  return name and (KEYPAD[name] or name:match("^k(%d)$")) or key
+end
+
 -- Runs inside your editor, so mappings that aren't plain built-in commands never leave it.
 -- In insert mode only ways to press Esc are read: other insert mappings can hold private text.
 M.QUERY = [[

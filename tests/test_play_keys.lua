@@ -142,4 +142,21 @@ T.test("shows what a prepared text becomes, and a shorter route when there is on
   T.ok(screen_text(c):find("shorter +U"), screen_text(c))
   c.stop()
 end)
+T.test("nothing typed can leave the challenge's text, and Ctrl-O still goes back within it", function()
+  local shown = "return vim.api.nvim_get_current_buf() == Motions.buf and vim.api.nvim_buf_get_lines(0, 0, -1, false)"
+  for _, keys in ipairs({ "<C-o>", "<C-o><C-o>", ":bnext<CR>", ":enew<CR>" }) do
+    local c = with_challenge(make("dot", "p", "▮a\nb", "x", "z"))
+    c.type(keys); vim.wait(80)
+    T.eq(c.lua(shown), { "a", "b" }, keys)
+    c.type("<Esc><BS>")
+    T.wait("restart after " .. keys, function() return c.lua("return Motions.restarts") == 1 end)
+    c.type("<C-o>"); vim.wait(80)
+    T.eq(c.lua(shown), { "a", "b" }, keys .. ", then after a restart")
+    c.stop()
+  end
+  local c = with_challenge(make("dot", "p", "▮a\nb\nc", "x", "z"))
+  c.type("G<C-o>"); vim.wait(80)
+  T.eq(c.lua("return vim.api.nvim_win_get_cursor(0)[1]"), 1)
+  c.stop()
+end)
 T.done()

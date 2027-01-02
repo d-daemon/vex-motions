@@ -3,6 +3,9 @@ local M = {}
 
 M.HALF_PAGE = 6
 
+-- Neovim forgets this whenever the window's height changes. A very short window can't have it.
+function M.half_page(win) pcall(function() vim.wo[win].scroll = M.HALF_PAGE end) end
+
 function M.setup(buf, win, ch)
   vim.bo[buf].modifiable = true
   vim.bo[buf].undolevels = -1 -- so `u` can't undo into an empty buffer
@@ -17,8 +20,10 @@ function M.setup(buf, win, ch)
     end
   end)
   vim.api.nvim_win_set_cursor(win, ch.cursor)
-  pcall(function() vim.wo[win].scroll = M.HALF_PAGE end)
+  M.half_page(win)
 end
+
+local BY_LINE = { file_ends = true, half_page = true } -- their prompts name a line, so any column on it will do
 
 -- Any route counts: only where you end up, or what the text becomes, matters.
 function M.reached(buf, win, ch)
@@ -26,7 +31,8 @@ function M.reached(buf, win, ch)
   if ch.result then
     return vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), ch.result)
   end
-  return vim.deep_equal(vim.api.nvim_win_get_cursor(win), ch.target)
+  local at = vim.api.nvim_win_get_cursor(win)
+  return at[1] == ch.target[1] and (at[2] == ch.target[2] or BY_LINE[ch.skill] == true)
     and vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), ch.lines)
 end
 

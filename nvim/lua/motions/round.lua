@@ -100,10 +100,42 @@ end
 
 function Round:current() return self.queue[self.index] end
 
+-- Takes a skill out of the rest of the round. Returns false when nothing is left.
+function Round:drop(id)
+  for i = #self.queue, self.index, -1 do
+    if self.queue[i].skill == id then table.remove(self.queue, i) end
+  end
+  -- One that was missed must not come back any sooner for it.
+  for i = #self.queue, self.index, -1 do
+    local e = self.queue[i]
+    if e.again and i < e.earliest then table.insert(self.queue, math.min(e.earliest, #self.queue), table.remove(self.queue, i)) end
+  end
+  -- That can leave a skill twice in a row. Put a later one between them, or the second one further back, but
+  -- never a skill before it's taught.
+  local q = self.queue
+  local function separate(i)
+    local skill, untaught = q[i].skill, {}
+    for j = i + 1, #q do
+      if q[j].skill ~= skill and not untaught[q[j].skill] and not q[j].again then return table.insert(q, i, table.remove(q, j)) end
+      if q[j].teach then untaught[q[j].skill] = true end
+    end
+    for j = i - 1, self.index + 1, -1 do
+      if q[j].teach and q[j].skill == skill or q[i].again and j < q[i].earliest then return end
+      if q[j].skill ~= skill and q[j - 1].skill ~= skill then return table.insert(q, j, table.remove(q, i)) end
+    end
+  end
+  for i = math.max(2, self.index), #q do
+    if q[i].skill == q[i - 1].skill then separate(i) end
+  end
+  self.ids = vim.tbl_filter(function(other) return other ~= id end, self.ids or {})
+  return self:current() ~= nil
+end
+
 -- Put `id` back at least 3 challenges later, away from its twin; pad the end if the round is short.
 local function requeue(self, id)
   if self.requeued[id] then return end
   self.requeued[id] = true
+  local earliest = self.index + M.GAP
   local function filler()
     local last = self.queue[#self.queue].skill
     local options, any = {}, {}
@@ -123,12 +155,12 @@ local function requeue(self, id)
   end
   for at = self.index + M.GAP, #self.queue do
     if self.queue[at].skill ~= id and self.queue[at - 1].skill ~= id then
-      table.insert(self.queue, at, entry(self, id, { again = true }))
+      table.insert(self.queue, at, entry(self, id, { again = true, earliest = earliest }))
       return
     end
   end
   if self.queue[#self.queue].skill == id then filler() end
-  self.queue[#self.queue + 1] = entry(self, id, { again = true })
+  self.queue[#self.queue + 1] = entry(self, id, { again = true, earliest = earliest })
 end
 
 -- Records how the current challenge went and moves on. Returns false when the round is over.

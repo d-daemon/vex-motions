@@ -99,4 +99,47 @@ T.test("your own mappings count as the keys they stand for", function()
   T.eq({ play(find("find", "f."), "gw", maps) }, { true, false })
   keymaps.apply(nil)
 end)
+T.test("a cancelled command proves nothing, and a mark's name isn't a command", function()
+  local function used(skill, ...)
+    return credit.used(skill, vim.tbl_map(function(k) return { key = k, mode = "n" } end, { ... }))
+  end
+  T.eq({ used("find", "f", "<Esc>", "w"), used("find", "f", "<C-C>", "w"), used("find", "f", "a") }, { false, false, true })
+  T.eq({ used("count", "2", '"', "<Esc>", "j"), used("count", "2", "j") }, { false, true })
+  T.eq({ used("words", "m", "a", "g", "`", "w"), used("marks", "g", "`", "a"), used("marks", "g", "'", "a"), used("marks", "`", "<Esc>") },
+    { false, true, true, false })
+end)
+T.test("your own key after a short character code is read as what it stands for", function()
+  local events = vim.tbl_map(function(k) return { key = k, mode = "n" } end, { "r", "<C-V>", "6", "5", "H" })
+  T.eq(credit.used("line_ends", events, { n = { H = "^" }, o = {}, i = {}, x = {} }) and true, true)
+end)
+T.test("the counts before and after an operator multiply, and Delete leaves the first", function()
+  local function count(keys, ...)
+    local cmds = credit.commands(vim.tbl_map(function(k) return { key = k, mode = "n" } end, require("motions.keymaps").tokens(keys)))
+    return cmds[#cmds].count
+  end
+  T.eq({ count("3d2<Del>w"), count("3d2w"), count("3dw"), count("d2w"), count("3gu2<Del>w"), count('3"a2dd'), count("2<Del>w") or 0 }, { 3, 6, 3, 2, 3, 6, 0 })
+  local h, last = require("motions.habits").new(), nil
+  for i, k in ipairs({ "3", "d", "2", "<Del>", "w" }) do local _, cmd = h:feed({ key = k, at = i * 10, op = i > 2 }); last = cmd or last end
+  T.eq(last, { key = "w", count = 3, op = "d" })
+end)
+T.test("d + any motion is d + motion, by the names Neovim gives the keys", function()
+  for _, keys in ipairs({ "d<Bar>", "d<Space>", "d<End>", "d<Down>", "d<CR>", "dgj", "d'a", "dg`a", "d]]", "dgn", "dgN" }) do
+    local events = vim.tbl_map(function(k) return { key = k, mode = "n" } end, require("motions.keymaps").tokens(keys))
+    T.eq(credit.used("delete", events) and true or false, true, keys)
+  end
+end)
+T.test("q starts a recording only with a register that can hold one", function()
+  local function used(keys)
+    return credit.used("macro", vim.tbl_map(function(k) return { key = k, mode = "n" } end, require("motions.keymaps").tokens(keys)))
+  end
+  T.eq({ used("q!qajq@a"), used("qajq@a"), used("qAjq@a"), used('q"jq@"') }, { true, true, true, true })
+end)
+T.test("a count with an arrow is a count, and gU on a selection acts on it", function()
+  local function used(skill, keys, mode)
+    return credit.used(skill, vim.tbl_map(function(k) return { key = k, mode = mode } end, require("motions.keymaps").tokens(keys))) and true or false
+  end
+  T.eq({ used("count", "3<Down>", "n"), used("count", "<Down>", "n"), used("count", "5<Space>", "n") }, { true, false, true })
+  for _, keys in ipairs({ "gU", "g~", "=", "gJ" }) do T.eq(used("visual_char", keys, "v"), true, keys) end
+  T.eq(used("visual_char", "gj", "v"), false, "only moving isn't acting")
+end)
 T.done()
